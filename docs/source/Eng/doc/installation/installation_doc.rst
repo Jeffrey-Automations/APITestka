@@ -21,7 +21,7 @@ Requirements
 
 - **Python** 3.11 or later
 - **Dependencies:** ``requests``, ``Flask``, ``httpx``
-- **Optional (GUI):** ``PySide6==6.12.0``
+- **Optional (GUI):** ``PySide6==6.12.1``
 
 Development Setup
 -----------------
