@@ -6,7 +6,7 @@ APITestka (`je_api_testka`) is a lightweight, cross-platform Python framework fo
 
 - **Python**: 3.11+
 - **Dependencies**: `requests`, `Flask`, `httpx`, `defusedxml`, `je_action_core` (the executor core shared with LoadDensity, MailThunder and FileAutomation)
-- **Optional GUI**: `PySide6==6.12.0`
+- **Optional GUI**: `PySide6==6.12.1`
 
 ## Build & Test Commands
 
@@ -254,3 +254,15 @@ Workspace rule shared by every repository under `D:\Codes` (full text: `D:\Codes
 1. Define endpoint function with proper request validation
 2. Register via `flask_mock_server_instance.add_router()`
 3. Always validate input parameters in mock endpoints
+
+## Git worktrees: merge and remove
+
+- Every git worktree created for a task must be finished off: merge its branch back into the branch it was started from, then remove the worktree (`git worktree remove <path>`) and delete its branch (`git branch -d <branch>`).
+- Do not leave worktrees behind when the work is done; check `git worktree list` before ending the task.
+- If a worktree cannot be merged yet, say so explicitly instead of leaving it behind silently.
+
+## Test scope: run only what the change touches
+
+When a change needs testing, run only the tests related to it: the test files for the modules you edited, plus the tests that directly depend on them (for example a golden-file or docs-sync test that reads what you changed). Do not re-run the whole suite.
+
+This takes precedence over any other line in this file that asks for the whole suite to be run locally. Run the whole suite only when the user asks for it.
