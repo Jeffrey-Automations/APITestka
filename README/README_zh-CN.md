@@ -389,7 +389,7 @@ actions = convert_spec_file("openapi.json", spec_format="openapi")
 executor 调用前会先去掉。
 
 **用 LoadDensity 做负载测试。** 同一批请求可以在
-[LoadDensity](https://github.com/Integration-Automation/LoadDensity)(Locust)上运行负载测试。
+[LoadDensity](https://github.com/Jeffrey-Automations/LoadDensity)(Locust)上运行负载测试。
 `AT_test_api_method` 与 `AT_test_api_method_httpx` action,或保存报告里录到的流量,会变成 LoadDensity 的
 HTTP task:URL、method、`params`、`headers`、`cookies`、`json`、`data`、`timeout`、`allow_redirects` 与
 `verify` 原样带过去,`result_check_dict["status_code"]` 变成状态码断言。其他 action 与相对网址会被跳过并列出。
@@ -432,7 +432,7 @@ apitestka trend check                                                           
 apitestka spec check openapi.json --run tests/ --min-coverage 0.8               # 见测试即规格回路
 ```
 
-`python -m je_api_testka -e/-d/--execute_str` 与 `apitestka run` 在有动作抛出异常、或有请求被记录为失败时，会以状态 1 结束；其余动作仍会先执行完。由 [TestPioneer](https://github.com/Integration-Automation/TestPioneer) 启动时（它会设置 `TEST_PIONEER_ARTIFACT_DIR`），以相对名称要求的报告（HTML、JSON、XML、JUnit、Markdown、Allure、badge）会写到该目录底下，因此流程不必再为它写 `artifacts:`。
+`python -m je_api_testka -e/-d/--execute_str` 与 `apitestka run` 在有动作抛出异常、或有请求被记录为失败时，会以状态 1 结束；其余动作仍会先执行完。由 [TestPioneer](https://github.com/Jeffrey-Automations/TestPioneer) 启动时（它会设置 `TEST_PIONEER_ARTIFACT_DIR`），以相对名称要求的报告（HTML、JSON、XML、JUnit、Markdown、Allure、badge）会写到该目录底下，因此流程不必再为它写 `artifacts:`。
 
 ### 安全检测
 
@@ -674,7 +674,7 @@ pip install 'je_api_testka[gui]'
 ## 开发
 
 ```bash
-git clone https://github.com/Integration-Automation/APITestka.git
+git clone https://github.com/Jeffrey-Automations/APITestka.git
 cd APITestka
 pip install -r dev_requirements.txt
 pytest                     # 整套测试
@@ -707,7 +707,7 @@ MIT — 详见 [licenses/APITestka_LICENSE](../licenses/APITestka_LICENSE)。
 
 ## 链接
 
-- **首页:** https://github.com/Integration-Automation/APITestka
+- **首页:** https://github.com/Jeffrey-Automations/APITestka
 - **文档:** https://apitestka.readthedocs.io/en/latest/
 - **PyPI:** https://pypi.org/project/je_api_testka/
 - **MCP:** https://modelcontextprotocol.io/

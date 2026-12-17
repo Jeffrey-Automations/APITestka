@@ -395,7 +395,7 @@ as they are. Runner metadata (`id`, `depends_on`, `tags`) may stay in the kwargs
 executor strips it before the call.
 
 **Load testing with LoadDensity.** The same requests can run as a load test on
-[LoadDensity](https://github.com/Integration-Automation/LoadDensity) (Locust). `AT_test_api_method` and
+[LoadDensity](https://github.com/Jeffrey-Automations/LoadDensity) (Locust). `AT_test_api_method` and
 `AT_test_api_method_httpx` actions, or recorded traffic from saved reports, become LoadDensity HTTP tasks:
 URL, method, `params`, `headers`, `cookies`, `json`, `data`, `timeout`, `allow_redirects` and `verify` carry
 over, and `result_check_dict["status_code"]` becomes a status assertion. Other actions, and relative URLs,
@@ -440,7 +440,7 @@ apitestka trend check                                                           
 apitestka spec check openapi.json --run tests/ --min-coverage 0.8               # see Test-as-Spec Loop
 ```
 
-`python -m je_api_testka -e/-d/--execute_str` and `apitestka run` exit with status 1 when an action raised or a request was recorded as failed; the remaining actions still run first. Under [TestPioneer](https://github.com/Integration-Automation/TestPioneer), which sets `TEST_PIONEER_ARTIFACT_DIR`, a report asked for under a relative name (HTML, JSON, XML, JUnit, Markdown, Allure, badge) is written below that directory, so the workflow needs no `artifacts:` entry for it.
+`python -m je_api_testka -e/-d/--execute_str` and `apitestka run` exit with status 1 when an action raised or a request was recorded as failed; the remaining actions still run first. Under [TestPioneer](https://github.com/Jeffrey-Automations/TestPioneer), which sets `TEST_PIONEER_ARTIFACT_DIR`, a report asked for under a relative name (HTML, JSON, XML, JUnit, Markdown, Allure, badge) is written below that directory, so the workflow needs no `artifacts:` entry for it.
 
 ### Security Probes
 
@@ -697,7 +697,7 @@ pip install 'je_api_testka[gui]'
 ## Development
 
 ```bash
-git clone https://github.com/Integration-Automation/APITestka.git
+git clone https://github.com/Jeffrey-Automations/APITestka.git
 cd APITestka
 pip install -r dev_requirements.txt
 pytest                     # full suite
@@ -730,7 +730,7 @@ MIT — see [licenses/APITestka_LICENSE](licenses/APITestka_LICENSE).
 
 ## Links
 
-- **Homepage:** https://github.com/Integration-Automation/APITestka
+- **Homepage:** https://github.com/Jeffrey-Automations/APITestka
 - **Documentation:** https://apitestka.readthedocs.io/en/latest/
 - **PyPI:** https://pypi.org/project/je_api_testka/
 - **MCP:** https://modelcontextprotocol.io/
