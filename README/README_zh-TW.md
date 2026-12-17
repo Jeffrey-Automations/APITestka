@@ -389,7 +389,7 @@ actions = convert_spec_file("openapi.json", spec_format="openapi")
 executor 呼叫前會先拿掉。
 
 **用 LoadDensity 做負載測試。** 同一批請求可以在
-[LoadDensity](https://github.com/Integration-Automation/LoadDensity)(Locust)上跑負載測試。
+[LoadDensity](https://github.com/Jeffrey-Automations/LoadDensity)(Locust)上跑負載測試。
 `AT_test_api_method` 與 `AT_test_api_method_httpx` action,或存下報告裡錄到的流量,會變成 LoadDensity 的
 HTTP task:URL、method、`params`、`headers`、`cookies`、`json`、`data`、`timeout`、`allow_redirects` 與
 `verify` 原樣帶過去,`result_check_dict["status_code"]` 變成狀態碼斷言。其他 action 與相對網址會被略過並列出。
@@ -432,7 +432,7 @@ apitestka trend check                                                           
 apitestka spec check openapi.json --run tests/ --min-coverage 0.8               # 見測試即規格迴路
 ```
 
-`python -m je_api_testka -e/-d/--execute_str` 與 `apitestka run` 在有動作丟出例外、或有請求被記錄為失敗時，會以狀態 1 結束；其餘動作仍會先執行完。由 [TestPioneer](https://github.com/Integration-Automation/TestPioneer) 啟動時（它會設定 `TEST_PIONEER_ARTIFACT_DIR`），以相對名稱要求的報告（HTML、JSON、XML、JUnit、Markdown、Allure、badge）會寫到該目錄底下，因此流程不必再為它寫 `artifacts:`。
+`python -m je_api_testka -e/-d/--execute_str` 與 `apitestka run` 在有動作丟出例外、或有請求被記錄為失敗時，會以狀態 1 結束；其餘動作仍會先執行完。由 [TestPioneer](https://github.com/Jeffrey-Automations/TestPioneer) 啟動時（它會設定 `TEST_PIONEER_ARTIFACT_DIR`），以相對名稱要求的報告（HTML、JSON、XML、JUnit、Markdown、Allure、badge）會寫到該目錄底下，因此流程不必再為它寫 `artifacts:`。
 
 ### 安全檢測
 
@@ -674,7 +674,7 @@ pip install 'je_api_testka[gui]'
 ## 開發
 
 ```bash
-git clone https://github.com/Integration-Automation/APITestka.git
+git clone https://github.com/Jeffrey-Automations/APITestka.git
 cd APITestka
 pip install -r dev_requirements.txt
 pytest                     # 整套測試
@@ -707,7 +707,7 @@ MIT — 詳見 [licenses/APITestka_LICENSE](../licenses/APITestka_LICENSE)。
 
 ## 連結
 
-- **首頁:** https://github.com/Integration-Automation/APITestka
+- **首頁:** https://github.com/Jeffrey-Automations/APITestka
 - **文件:** https://apitestka.readthedocs.io/en/latest/
 - **PyPI:** https://pypi.org/project/je_api_testka/
 - **MCP:** https://modelcontextprotocol.io/
