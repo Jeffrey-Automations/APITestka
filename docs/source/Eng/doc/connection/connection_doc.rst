@@ -72,7 +72,7 @@ Python with ``set_dns_override`` and ``use_cassette`` (``cassette_in_use`` for a
 
 .. code-block:: bash
 
-   apitestka run tests/ --cassette tape.json                          # answer from it, record what it lacks
+   apitestka run tests/ --cassette tape.json                          # answer what it holds, record the rest
    apitestka run tests/ --cassette tape.json --cassette-mode replay   # never use the network
    apitestka run tests/ --cassette tape.json --cassette-mode record   # send everything again
    apitestka run tests/ --dns api.example.invalid=127.0.0.1
@@ -80,9 +80,10 @@ Python with ``set_dns_override`` and ``use_cassette`` (``cassette_in_use`` for a
 What to know about a cassette in use:
 
 * It covers the ``requests``, ``httpx`` and GraphQL backends. WebSocket, SSE and gRPC go to the network.
-* A request is recognised by its method, URL and body. Headers are not compared, and each request has one
-  response: polling a URL gets the same answer every time, and the same URL with another token gets the first
-  answer. Use a second cassette for those.
+* A request is recognised by its method, URL and body. Headers are not compared, so the same URL with
+  another token gets the same answer; use a second cassette for that.
+* Each request has one response, the last one. While recording, a retry or a poll goes out every time; a replay
+  gets the final answer at once.
 * Request headers are not stored and ``Set-Cookie`` values are masked. URLs, request bodies and response bodies
   are stored as they are, so record with test accounts and look through a cassette before sharing it.
 * A request whose body is a stream is refused, because it could be read only once.

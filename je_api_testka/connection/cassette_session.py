@@ -1,9 +1,10 @@
 """
 Put a cassette in use: every request of the ``requests`` and ``httpx`` wrappers then goes through it.
 
-``auto`` answers from the cassette and sends (and records) only what it does not hold, ``replay`` never
+``auto`` answers what the cassette held when it was opened and sends (and records) the rest, ``replay`` never
 touches the network and fails on a request the cassette does not hold, ``record`` sends everything and
-replaces what the cassette holds.
+replaces what the cassette holds. What was recorded since the cassette was opened is not replayed yet: a
+retried or polled request goes out again, and the last response is the one that stays.
 
 A request is recognised by its method, URL and body, so a cassette holds one response for each. Request
 headers are neither compared nor stored; ``Set-Cookie`` values are masked. URLs, request bodies and response
@@ -14,7 +15,7 @@ from __future__ import annotations
 import re
 from contextlib import contextmanager
 from http import HTTPStatus
-from typing import Any, Dict, Iterator, List, Mapping, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Mapping, Optional, Set, Tuple
 
 from je_api_testka.connection.cassette import Cassette, CassetteRecord, encode_body
 from je_api_testka.utils.exception.exceptions import APICassetteException
@@ -44,6 +45,7 @@ class ActiveCassette:
         except (OSError, TypeError, ValueError) as error:
             raise APICassetteException(f"cannot read the cassette {file_path}: {error}") from error
         self.mode = mode
+        self._recorded: Set[Tuple[str, str, str]] = set()
 
     @property
     def replays(self) -> bool:
@@ -57,7 +59,8 @@ class ActiveCassette:
 
     def find(self, method: str, url: str, headers: Mapping[str, str], body: Any) -> CassetteRecord:
         """Return the stored response; raise ``APICassetteException`` when there is none."""
-        record = self.cassette.get(method, url, _request_text(headers, body))
+        text = _request_text(headers, body)
+        record = None if (method, url, text) in self._recorded else self.cassette.get(method, url, text)
         if record is None:
             raise APICassetteException(f"the cassette {self.cassette.path} holds no {method} {scrub(url)}")
         return record
@@ -67,9 +70,10 @@ class ActiveCassette:
         for step in (*response.history, response):
             request = step.request
             text, encoding = encode_body(step.content)
+            request_body = _request_text(request.headers, _request_content(request))
+            self._recorded.add((request.method, str(request.url), request_body))
             self.cassette.put(CassetteRecord(
-                method=request.method, url=str(request.url),
-                request_body=_request_text(request.headers, _request_content(request)),
+                method=request.method, url=str(request.url), request_body=request_body,
                 response_status=step.status_code, response_body=text,
                 response_headers=_stored_headers(step), response_body_encoding=encoding))
 

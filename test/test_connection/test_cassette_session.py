@@ -13,6 +13,7 @@ from je_api_testka import test_api_method_requests as requests_request
 from je_api_testka import test_record_instance as record
 from je_api_testka.connection import Cassette, CassetteRecord, cassette_in_use, stop_cassette
 from je_api_testka.connection.cassette_session import active_cassette
+from je_api_testka.data.variable_store import variable_store
 from je_api_testka.httpx_wrapper.async_httpx_method import delegate_async_httpx
 from je_api_testka.utils.exception.exceptions import APICassetteException
 
@@ -47,6 +48,11 @@ def server():
     @app.route("/old")
     def _old():
         return redirect("/count")
+
+    @app.route("/warming-up")
+    def _warming_up():
+        ready = calls.count("/warming-up") > 1
+        return jsonify({"ready": ready}), 200 if ready else 503
 
     @app.route("/image")
     def _image():
@@ -83,9 +89,9 @@ def test_a_recorded_response_is_replayed_to_every_backend(send, server, tape):
 @BACKENDS
 def test_one_backend_replays_what_another_recorded(send, server, tape):
     base, calls = server
-    with cassette_in_use(tape):
-        send("get", f"{base}/count", params={"page": 2}, timeout=30)
-        OTHER[send]("get", f"{base}/count", params={"page": 2}, timeout=30)
+    for backend in (send, OTHER[send]):
+        with cassette_in_use(tape):
+            backend("get", f"{base}/count", params={"page": 2}, timeout=30)
     assert len(calls) == 1
     assert record.error_record_list == []
 
@@ -133,8 +139,8 @@ def test_errors_redirects_and_binary_bodies(send, server, tape):
 @BACKENDS
 def test_a_multipart_body_is_recognised(send, server, tape):
     base, calls = server
-    with cassette_in_use(tape):
-        for _ in range(2):
+    for _ in range(2):
+        with cassette_in_use(tape):
             send("post", f"{base}/count", files={"f": ("a.txt", b"content")}, timeout=30)
     assert len(calls) == 1
     assert record.error_record_list == []
@@ -142,9 +148,9 @@ def test_a_multipart_body_is_recognised(send, server, tape):
 
 def test_the_shared_session_is_covered(server, tape):
     base, calls = server
-    with cassette_in_use(tape):
-        requests_request("session_get", f"{base}/count", timeout=30)
-        requests_request("get", f"{base}/count", timeout=30)
+    for method in ("session_get", "get", "session_get"):
+        with cassette_in_use(tape):
+            requests_request(method, f"{base}/count", timeout=30)
     assert len(calls) == 1
 
 
@@ -190,7 +196,21 @@ def test_bad_settings(tmp_path):
 def test_the_commands(server, tape):
     base, calls = server
     get = ["AT_test_api_method", {"http_method": "get", "test_url": f"{base}/count"}]
-    execute_action([["AT_use_cassette", {"file_path": tape}], get, [*get[:1], {**get[1], "timeout": 9}],
-                    ["AT_stop_cassette"]])
+    for _ in range(2):
+        execute_action([["AT_use_cassette", {"file_path": tape}], get, ["AT_stop_cassette"]])
     assert len(calls) == 1
     assert active_cassette() is None
+
+
+@pytest.mark.parametrize("name", ["AT_test_api_method", "AT_test_api_method_httpx", "AT_delegate_async_httpx"])
+def test_a_retry_while_recording_is_sent_again_and_the_last_answer_stays(name, server, tape):
+    base, calls = server
+    action = [name, {"http_method": "get", "test_url": f"{base}/warming-up", "timeout": 30,
+                     "retry": {"max_attempts": 3, "initial_delay_seconds": 0}, "extract": {"ready": "json.ready"}}]
+    for mode in ("auto", "auto", "replay"):
+        with cassette_in_use(tape, mode):
+            execute_action([action])
+    assert calls == ["/warming-up"] * 2
+    assert record.error_record_list == []
+    assert variable_store.get("ready") is True
+    variable_store.clear()

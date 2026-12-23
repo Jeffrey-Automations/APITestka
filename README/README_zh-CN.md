@@ -344,9 +344,9 @@ cassette = Cassette("tape.json")  # 离线 replay-or-record
 apitestka run tests/ --cassette tape.json --cassette-mode replay --dns api.example.invalid=127.0.0.1
 ```
 
-`auto` 会用 cassette 里的响应,没有的才发送并录下;`replay` 完全不使用网络;`record` 会全部重新发送。`requests`、
+`auto` 会用开始时 cassette 里已有的响应,其他的才发送并录下;`replay` 完全不使用网络;`record` 会全部重新发送。`requests`、
 `httpx` 与 GraphQL 的请求都会经过它,WebSocket、SSE 与 gRPC 不会。请求以 method、URL 与内容识别,所以每一种只保存
-一个响应:对同一个 URL 轮询会得到同样的答案。请求标头不会保存,cookie 的值会被遮蔽,但 URL 与内容会原样保存,所以请用
+最后一个响应:录制时,重试与轮询每次都会发送;重放时则直接得到最后的答案。请求标头不会保存,cookie 的值会被遮蔽,但 URL 与内容会原样保存,所以请用
 测试账号录制。`AT_stop_cassette` 与 `AT_clear_dns_override` 可以关闭。
 
 `cert`、`proxies`(单个 URL,或 scheme 对应 URL)与 `verify` 在 `requests` 和两种 `httpx` 后端的用法相同,

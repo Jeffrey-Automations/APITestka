@@ -357,10 +357,10 @@ cassette = Cassette("tape.json")  # offline replay-or-record
 apitestka run tests/ --cassette tape.json --cassette-mode replay --dns api.example.invalid=127.0.0.1
 ```
 
-`auto` answers from the cassette and records what it does not hold, `replay` never uses the network and `record`
-sends everything again. Every `requests`, `httpx` and GraphQL request goes through it; WebSocket, SSE and gRPC do
-not. A request is recognised by method, URL and body, so a cassette holds one response for each: polling the same
-URL gets the same answer. Request headers are not stored and cookie values are masked, but URLs and bodies are
+`auto` answers what the cassette held at the start and records the rest, `replay` never uses the network and
+`record` sends everything again. Every `requests`, `httpx` and GraphQL request goes through it; WebSocket, SSE and gRPC do
+not. A request is recognised by method, URL and body, so a cassette holds one response for each, the
+last one: a retry or a poll that is recorded goes out every time, and a replay gets its final answer at once. Request headers are not stored and cookie values are masked, but URLs and bodies are
 stored as they are, so record with test accounts. `AT_stop_cassette` and `AT_clear_dns_override` switch them off.
 
 `cert`, `proxies` (one URL or a scheme-to-URL mapping) and `verify` work the same on the `requests` and both
