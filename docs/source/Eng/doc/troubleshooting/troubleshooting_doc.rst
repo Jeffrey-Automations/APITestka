@@ -31,12 +31,6 @@ A status of 400 or more fails, unless a check expects it: ``"result_check_dict":
 An option has a typing mistake, or belongs to the other backend: ``allow_redirects`` is for ``requests``, ``follow_redirects`` for
 ``httpx``.
 
-``'list' object is not callable``, ``Invalid "auth" argument``
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-JSON has no tuples, so ``auth`` cannot be used in an action file. Send the header, see
-:doc:`HTTP requests <../http/http_doc>`.
-
 ``Using http2=True, but the 'h2' package is not installed``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

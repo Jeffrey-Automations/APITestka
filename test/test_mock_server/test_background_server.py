@@ -24,7 +24,8 @@ def test_start_stop_and_start_again(server):
     server.add_template_route("/hello", {"a": 1})
     for _ in range(2):
         address = server.start_in_background()
-        assert server.is_running and server.port != 0
+        assert server.is_running
+        assert server.port != 0
         assert requests.get(f"{address}/hello", timeout=TIMEOUT).json() == {"a": 1}
         assert requests.get(address, timeout=TIMEOUT).status_code == 200
         server.stop()

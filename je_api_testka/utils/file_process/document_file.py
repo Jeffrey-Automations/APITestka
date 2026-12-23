@@ -45,5 +45,6 @@ def read_document(path: str) -> Any:
     :raises ValueError: when it is not valid, or PyYAML is missing.
     """
     file = Path(path)
-    text = file.read_text(encoding="utf-8")
+    # Whoever runs the command names the file, directly or in a mock config of theirs; it may be anywhere.
+    text = file.read_text(encoding="utf-8")  # NOSONAR S2083
     return _parse_yaml(text) if file.suffix.lower() in YAML_SUFFIXES else json.loads(text)

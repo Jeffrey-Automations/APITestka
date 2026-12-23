@@ -50,8 +50,9 @@ def test_it_runs_after_a_failure(ran):
 
 
 def test_it_runs_when_the_run_is_interrupted(ran):
+    document = {"api_testka": [_step("interrupt"), _step("work")], "teardown": [_step("tidy")]}
     with pytest.raises(KeyboardInterrupt):
-        execute_action({"api_testka": [_step("interrupt"), _step("work")], "teardown": [_step("tidy")]})
+        execute_action(document)
     assert ran == ["interrupt", "tidy"]
 
 
@@ -63,8 +64,9 @@ def test_it_runs_when_the_run_is_interrupted(ran):
 def test_a_malformed_document_runs_nothing(ran, tmp_path, document):
     with pytest.raises(APITesterExecuteException):
         execute_action(document)
+    path = _write(tmp_path / "a.json", document)
     with pytest.raises(APITesterExecuteException):
-        main(["run", _write(tmp_path / "a.json", document)])
+        main(["run", path])
     assert ran == []
 
 

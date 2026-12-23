@@ -16,7 +16,7 @@ Signing in
    build_jwt({"sub": "ann"}, "signing-key")           # needs the security extra
 
 ``aws_sigv4_headers(method, url, region, service, access_key, secret_key)`` signs a request for AWS; it needs the ``security`` extra
-too. In an action file, keep the result with ``extract``, see :doc:`HTTP requests <../http/http_doc>`.
+too. In an action file, keep the result with ``extract``, see :doc:`Action files <../executor/executor_doc>`.
 
 OAuth 2.0
 ~~~~~~~~~

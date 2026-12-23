@@ -45,8 +45,9 @@ def repl_loop(input_stream: TextIO = None, output_stream: TextIO = None,
 
 def _as_action_list(payload: object) -> object:
     """Wrap a single ``["AT_...", {...}]`` action; a list of actions or a whole document stays as it is."""
-    single = isinstance(payload, list) and payload and isinstance(payload[0], str)
-    return [payload] if single else payload
+    if isinstance(payload, list) and payload:
+        return [payload] if isinstance(payload[0], str) else payload
+    return payload
 
 
 def _iter_lines(inp: TextIO, out: TextIO, show_prompt: bool) -> Iterable[str]:

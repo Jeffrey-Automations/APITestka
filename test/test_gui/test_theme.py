@@ -35,9 +35,12 @@ def test_text_is_readable(name):
 @pytest.mark.parametrize("name", THEMES)
 def test_a_stylesheet_is_complete(name):
     sheet = build_stylesheet(name, {"arrow": "a.png", "check": "c.png"})
-    assert THEMES[name].accent in sheet and THEMES[name].window in sheet
-    assert 'url("a.png")' in sheet and 'url("c.png")' in sheet
-    assert "{{" not in sheet and "QListWidget#sidebar" in sheet
+    assert THEMES[name].accent in sheet
+    assert THEMES[name].window in sheet
+    assert 'url("a.png")' in sheet
+    assert 'url("c.png")' in sheet
+    assert "{{" not in sheet
+    assert "QListWidget#sidebar" in sheet
 
 
 def test_theme_names():

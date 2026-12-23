@@ -64,12 +64,8 @@ def test_the_command_line_page_names_every_option(language, subcommand):
 @pytest.mark.parametrize("block, line", list(command_lines("apitestka")), ids=str)
 def test_the_command_line_takes_every_example(block, line):
     arguments = shlex.split(line)[1:]
-    if arguments == ["--help"] or arguments[-1] == "--help":
-        return
-    try:
-        build_parser().parse_args(arguments)
-    except SystemExit:
-        pytest.fail(f"{block.source}: {line}")
+    if arguments[-1] != "--help":  # which prints the help and exits
+        assert build_parser().parse_args(arguments), block.source
 
 
 def _actions_of(document) -> object:

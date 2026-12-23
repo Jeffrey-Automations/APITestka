@@ -34,7 +34,8 @@ def test_an_emptied_row_goes_away():
     table.set_pairs({"a": "1", "b": "2"})
     _type(table, 0, 0, "")
     _type(table, 0, 1, "")
-    assert table.pairs() == {"b": "2"} and table.rowCount() == 2
+    assert table.pairs() == {"b": "2"}
+    assert table.rowCount() == 2
 
 
 def test_the_delete_key_removes_the_selected_rows():
@@ -44,7 +45,8 @@ def test_the_delete_key_removes_the_selected_rows():
     table.set_pairs({"a": "1", "b": "2"})
     table.setCurrentCell(0, 0)
     QTest.keyClick(table, Qt.Key.Key_Delete)
-    assert edits[-1] == {"b": "2"} and table.rowCount() == 2
+    assert edits[-1] == {"b": "2"}
+    assert table.rowCount() == 2
 
 
 def test_values_keep_their_type_until_they_are_edited():
@@ -84,9 +86,11 @@ def test_check_table_round_trip():
     table = CheckTable()
     rows = [CheckRow("status_code", "$eq", "200"), CheckRow("json.name", "$regex", "^p")]
     table.set_rows(rows)
-    assert table.rows() == rows and table.rowCount() == 3
+    assert table.rows() == rows
+    assert table.rowCount() == 3
     _type(table, 2, 0, "json.id")
-    assert table.rows()[2] == CheckRow("json.id", "$eq", "") and table.rowCount() == 4
+    assert table.rows()[2] == CheckRow("json.id", "$eq", "")
+    assert table.rowCount() == 4
 
 
 def test_result_table_colours_the_outcome_and_paints_its_hint():

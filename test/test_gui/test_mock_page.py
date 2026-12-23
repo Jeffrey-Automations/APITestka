@@ -34,14 +34,16 @@ def test_start_answer_stop_and_start_again(widget, settle):
         page.toggle()
         settle(page)
         address = mock_page._running[-1].addresses["http"]
-        assert address in page.status_label.text() and page.start_button.text() == "Stop"
+        assert address in page.status_label.text()
+        assert page.start_button.text() == "Stop"
         assert not page.route_table.isEnabled()
         assert requests.get(f"{address}/items/1", timeout=TIMEOUT).json() == {"id": 1}
         made = requests.put(f"{address}/items/1", timeout=TIMEOUT)
         assert (made.status_code, made.text) == (201, "made")
         page.toggle()
         settle(page)
-        assert page.status_label.text() == "Stopped" and page.route_table.isEnabled()
+        assert page.status_label.text() == "Stopped"
+        assert page.route_table.isEnabled()
         with pytest.raises(requests.ConnectionError):
             requests.get(address, timeout=TIMEOUT)
 
@@ -53,7 +55,8 @@ def test_a_rebuilt_page_shows_and_stops_the_running_mock(widget, settle):
     page.copy_address()
     page.toggle()
     settle(page)
-    assert mock_page._running == [] and not running.server.is_running
+    assert mock_page._running == []
+    assert not running.server.is_running
 
 
 def test_a_taken_port_is_said_on_the_page(widget, settle):
@@ -65,7 +68,8 @@ def test_a_taken_port_is_said_on_the_page(widget, settle):
         page.toggle()
         settle(page)
     assert "port in use" in page.notice.label.text()
-    assert mock_page._running == [] and page.start_button.text() == "Start"
+    assert mock_page._running == []
+    assert page.start_button.text() == "Start"
 
 
 @pytest.mark.parametrize("route", [("GET", "items", "200", ""), ("GET", "/a", "ok", ""), ("GET", "/taken", "200", "")])

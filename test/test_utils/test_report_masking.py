@@ -138,7 +138,8 @@ def test_every_report_takes_every_protocol(tmp_path):
     test_record_instance.test_record_list.extend(OTHER_PROTOCOLS)
     test_record_instance.error_record_list.append([{"url": "ws://h.invalid/chat"}, "ConnectionError()"])
     written = _write_all(tmp_path)
-    assert "success_1" not in written and "failure_1" not in written
+    assert "success_1" not in written
+    assert "failure_1" not in written
     junit = (tmp_path / "junit.xml").read_text(encoding="utf-8")
     for record in OTHER_PROTOCOLS:
         assert (record.get("request_url") or record["url"]) in junit

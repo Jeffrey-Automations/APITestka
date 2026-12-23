@@ -39,14 +39,16 @@ def test_check_counts_the_active_variables_as_set(variables):
     assert len(check_documents(documents)) == 2
     variables.set("base", "https://api.invalid")
     ((name, problem),) = check_documents(documents)
-    assert name == "a.json" and "result_check_dict" in problem.message
+    assert name == "a.json"
+    assert "result_check_dict" in problem.message
 
 
 def test_run_collects_what_passed_and_failed(mock_url):
     outcome = run_documents([("", [_get(f"{mock_url}/get")]), ("", [_get(f"{mock_url}/status/500")])])
     assert outcome.actions == 2
     assert [record["request_url"] for record in outcome.passed] == [f"{mock_url}/get"]
-    assert len(outcome.failures) == 1 and "500" in outcome.failures[0]
+    assert len(outcome.failures) == 1
+    assert "500" in outcome.failures[0]
 
 
 def test_only_this_runs_requests_are_listed(mock_url):
@@ -70,8 +72,9 @@ def test_tags_select_and_none_left_is_an_error(mock_url):
     tagged = _get(f"{mock_url}/get", tags=["smoke"])
     options = RunOptions(SuiteOptions(("smoke",)))
     assert run_documents([("", [tagged, _get(f"{mock_url}/get")])], options).actions == 1
+    untagged = [("", [_get(f"{mock_url}/get")])]
     with pytest.raises(APITesterException, match="tags"):
-        run_documents([("", [_get(f"{mock_url}/get")])], options)
+        run_documents(untagged, options)
 
 
 def test_a_recording_answers_without_the_network(mock_url, tmp_path):

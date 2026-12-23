@@ -28,11 +28,6 @@
 
 選項打錯字，或屬於另一個後端：``allow_redirects`` 用於 ``requests``，``follow_redirects`` 用於 ``httpx``。
 
-``'list' object is not callable``、``Invalid "auth" argument``
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-JSON 沒有 tuple，所以動作檔不能使用 ``auth``。請送出標頭，見 :doc:`HTTP 請求 <../http/http_doc>`。
-
 ``Using http2=True, but the 'h2' package is not installed``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

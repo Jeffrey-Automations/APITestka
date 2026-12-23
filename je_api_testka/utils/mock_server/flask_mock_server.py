@@ -135,7 +135,7 @@ class FlaskMockServer:
             self.add_router({"/": self.api_testka_index_function}, methods=["GET"])
         try:
             server = make_server(self.host, self.port, self.app, threaded=True)
-        except (OSError, SystemExit) as error:  # werkzeug exits the process when the port is taken
+        except (OSError, SystemExit) as error:  # NOSONAR S5754 - werkzeug exits the process when the port is taken
             raise MockServerException(f"cannot serve on {self.host}:{self.port}; is the port in use?") from error
         self.port = server.server_port
         thread = threading.Thread(target=server.serve_forever, name="apitestka-http-mock", daemon=True)

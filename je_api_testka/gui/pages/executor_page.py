@@ -53,6 +53,8 @@ EXAMPLE_ACTIONS: str = """[
   }]
 ]"""
 _MAX_WORKERS: int = 64
+#: Style of the summary line by outcome; None while a run is going.
+_SUMMARY_STYLES = {None: "", True: "success", False: "server-error"}
 _RESULT_COLUMNS = ("result", "detail", "column_status", "column_time_ms")
 
 
@@ -224,7 +226,7 @@ class ExecutorPage(BasePage):
 
     def _summarize(self, text: str, ok: Optional[bool]) -> None:
         self.summary_label.setText(text)
-        set_style_property(self.summary_label, "status", "" if ok is None else "success" if ok else "server-error")
+        set_style_property(self.summary_label, "status", _SUMMARY_STYLES[ok])
 
     def _show_outcome(self, outcome: RunOutcome) -> None:
         failed = len(outcome.failures)

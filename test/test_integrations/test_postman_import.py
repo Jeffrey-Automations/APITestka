@@ -65,6 +65,14 @@ def test_authorization(auth, expected):
     assert {key: options[key] for key in ("auth", "headers", "params") if key in options} == expected
 
 
+def test_imported_basic_authorization_is_sent(mock_url):
+    basic = {"type": "basic", "basic": _pairs(username="ann", password="secret")}
+    result = import_collection({"auth": basic, "item": [_request(url={"raw": f"{mock_url}/get"}, method="GET")]})
+    execute_action(result.actions)
+    assert record.error_record_list == []
+    assert record.test_record_list[0]["json"]["headers"]["Authorization"] == "Basic YW5uOnNlY3JldA=="
+
+
 def test_authorization_and_tags_come_from_the_folders():
     result = import_collection({"auth": BEARER, "item": [
         {"name": "Shop", "item": [
@@ -127,4 +135,5 @@ def test_an_imported_collection_runs(tmp_path, mock_url, capsys):
     assert record.error_record_list == []
     sent = [str(entry["request_body"]) for entry in record.test_record_list]
     assert sent[0] == "a=1"
-    assert 'name="b"' in sent[1] and "filename" not in sent[1]
+    assert 'name="b"' in sent[1]
+    assert "filename" not in sent[1]

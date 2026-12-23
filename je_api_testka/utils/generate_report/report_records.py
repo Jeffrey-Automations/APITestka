@@ -43,7 +43,7 @@ def record_target(record: Mapping[str, Any]) -> str:
 
 def _cookies(cookies: Any) -> Any:
     """Cookie values are credentials whatever their name is."""
-    return {name: REDACTED for name in cookies} if _Masking.enabled and isinstance(cookies, Mapping) else cookies
+    return dict.fromkeys(cookies, REDACTED) if _Masking.enabled and isinstance(cookies, Mapping) else cookies
 
 
 def content_text(content: Any) -> str:
@@ -58,7 +58,7 @@ def content_text(content: Any) -> str:
 def success_records() -> List[Dict[str, Any]]:
     """Return a copy of every success record, with ``request_url`` and ``request_method`` for every protocol."""
     records = []
-    for record in list(test_record_instance.test_record_list):
+    for record in test_record_instance.test_record_list.copy():
         shown = {**shown_in_report(dict(record)), "cookies": _cookies(record.get("cookies"))}
         shown["request_url"] = shown_in_report(record_target(record)) or UNKNOWN
         shown["request_method"] = record.get("request_method") or UNKNOWN
@@ -69,7 +69,7 @@ def success_records() -> List[Dict[str, Any]]:
 def failure_records() -> List[Tuple[Dict[str, Any], str]]:
     """Return ``(request, error)`` for every failure, with ``test_url`` and ``http_method`` for every protocol."""
     failures = []
-    for record in list(test_record_instance.error_record_list):
+    for record in test_record_instance.error_record_list.copy():
         request = dict(record[0]) if record and isinstance(record[0], Mapping) else {}
         shown = shown_in_report(request)
         shown["test_url"] = shown_in_report(record_target(request)) or UNKNOWN

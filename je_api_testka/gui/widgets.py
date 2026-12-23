@@ -169,8 +169,8 @@ class FileField(QWidget):
         self._mode = mode
         self._filter = file_filter
         self.line_edit = _PathEdit(text)
-        self.line_edit.setPlaceholderText(tr("drop_folder" if mode == DIRECTORY else "drop_file")
-                                          if mode != SAVE_FILE else "")
+        if mode != SAVE_FILE:
+            self.line_edit.setPlaceholderText(tr("drop_folder" if mode == DIRECTORY else "drop_file"))
         self.setFocusProxy(self.line_edit)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)

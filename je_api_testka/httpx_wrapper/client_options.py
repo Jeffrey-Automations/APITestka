@@ -15,6 +15,8 @@ from typing import Any, Dict, Mapping, Optional, Tuple
 
 import httpx
 
+from je_api_testka.connection.connection_options import with_auth_pair
+
 #: Options an httpx client takes and a request does not.
 CLIENT_ONLY_OPTIONS = ("http1", "http2", "proxy", "mounts", "limits", "trust_env", "transport", "max_redirects",
                        "event_hooks", "base_url", "default_encoding", "cookies")
@@ -59,7 +61,7 @@ def split_options(options: Mapping[str, Any], verify: Verify, transport_class: t
 
     :param transport_class: ``httpx.HTTPTransport`` or ``httpx.AsyncHTTPTransport``, for the proxies.
     """
-    remaining = dict(options)
+    remaining = with_auth_pair(options)
     context = tls_context(verify, remaining.pop("cert", None))
     client = {name: remaining.pop(name) for name in CLIENT_ONLY_OPTIONS if name in remaining}
     client["verify"] = context

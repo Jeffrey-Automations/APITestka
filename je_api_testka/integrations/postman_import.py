@@ -84,16 +84,16 @@ class _Converter:
         if not url:
             self._note(entry, "has no URL and was left out")
             return
-        options: Dict[str, Any] = {"headers": _pairs(request.get("header"))}
-        options.update(self._body(entry, request.get("body") or {}))
-        self._authorize(entry, request.get("auth") or auth or {}, options)
+        headers = _pairs(request.get("header"))
+        options = self._body(entry, request.get("body") or {})
+        self._authorize(entry, request.get("auth") or auth or {}, headers, options)
         status = self._expected_status(entry)
         if status is not None:
             options["result_check_dict"] = {"status_code": status}
         if folders:
             options["tags"] = list(folders)
-        action = build_request_action(str(request.get("method") or "GET"), url, headers=options.pop("headers"),
-                                      body=options.pop("body", None), **options)
+        body = options.pop("body", None)
+        action = build_request_action(str(request.get("method") or "GET"), url, headers, body, **options)
         for name in sorted(set(_DYNAMIC_VARIABLE.findall(json.dumps(action)))):
             self._note(entry, f"{{{{${name}}}}} is made up by Postman; set a variable of your own instead")
         self.result.actions.append(action)
@@ -116,10 +116,11 @@ class _Converter:
         if mode == "urlencoded":
             return {"data": _pairs(content)}
         if mode == "graphql":
-            variables = content.get("variables") or None
             query = {"query": content.get("query") or ""}
-            return {"body": query if variables is None else {
-                **query, "variables": _parsed(variables) if isinstance(variables, str) else variables}}
+            variables = content.get("variables")
+            if variables:
+                query["variables"] = _parsed(variables) if isinstance(variables, str) else variables
+            return {"body": query}
         if mode == "formdata":
             return {"files": self._parts(entry, content)}
         self._note(entry, f"its {mode} body was left out")
@@ -133,7 +134,8 @@ class _Converter:
         return {part["key"]: [None, part.get("value") or ""] for part in _enabled(content)
                 if part.get("type") != "file"}
 
-    def _authorize(self, entry: Mapping[str, Any], auth: Mapping[str, Any], options: Dict[str, Any]) -> None:
+    def _authorize(self, entry: Mapping[str, Any], auth: Mapping[str, Any], headers: Dict[str, Any],
+                   options: Dict[str, Any]) -> None:
         kind = auth.get("type")
         settings = auth.get(kind) if kind else None
         # Collections before 2.1 hold an object here, later ones a list of pairs.
@@ -144,10 +146,10 @@ class _Converter:
         if kind == "basic":
             options["auth"] = [values.get("username") or "", values.get("password") or ""]
         elif kind == "apikey" and values.get("key"):
-            place = "params" if values.get("in") == "query" else "headers"
-            options[place] = {**options.get(place, {}), values["key"]: values.get("value") or ""}
+            target = options.setdefault("params", {}) if values.get("in") == "query" else headers
+            target[values["key"]] = values.get("value") or ""
         elif kind in ("bearer", "oauth2") and token:
-            options["headers"]["Authorization"] = f"Bearer {token}"
+            headers["Authorization"] = f"Bearer {token}"
         else:
             self._note(entry, f"its {kind} authorization was left out")
 

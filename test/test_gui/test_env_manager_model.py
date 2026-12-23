@@ -49,7 +49,8 @@ def test_a_reference_is_read_only_when_activated(model, variables, monkeypatch, 
     monkeypatch.delenv("APITESTKA_TEST_TOKEN", raising=False)
     with pytest.raises(APITesterException, match="APITESTKA_TEST_TOKEN"):
         model.activate("secret")
-    assert model.active == "dev" and variables.get("base") == "https://dev.invalid"
+    assert model.active == "dev"
+    assert variables.get("base") == "https://dev.invalid"
     monkeypatch.setenv("APITESTKA_TEST_TOKEN", "from-outside")
     model.activate("secret")
     assert variables.get("token") == "from-outside"
@@ -69,7 +70,8 @@ def test_rename_keeps_place_and_activity(model):
 def test_remove_deactivates(model, variables):
     model.activate("dev")
     model.remove("dev")
-    assert model.active == "" and variables.snapshot() == {}
+    assert model.active == ""
+    assert variables.snapshot() == {}
     assert [env.name for env in model.list_envs()] == ["prod"]
 
 

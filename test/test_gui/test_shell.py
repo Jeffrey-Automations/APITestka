@@ -29,7 +29,8 @@ def test_shell_has_every_page_and_switches(widget):
     assert len(widget.page_titles()) == widget.stack.count() == len(PAGE_KEYS)
     for key in PAGE_KEYS:
         widget.show_page(key)
-        assert widget.stack.currentWidget() is widget.pages[key] and widget.current_page() == key
+        assert widget.stack.currentWidget() is widget.pages[key]
+        assert widget.current_page() == key
 
 
 def test_group_titles_cannot_be_chosen(widget):
@@ -46,7 +47,8 @@ def test_the_log_opens_on_request_and_gets_every_message(widget):
     widget.log_button.click()
     assert not widget.log_panel.isHidden()
     widget.show_log(False)
-    assert widget.log_panel.isHidden() and not widget.log_button.isChecked()
+    assert widget.log_panel.isHidden()
+    assert not widget.log_button.isChecked()
 
 
 def test_shortcuts(window, qapp):
@@ -61,9 +63,11 @@ def test_shortcuts(window, qapp):
     QTest.keyClick(window, Qt.Key.Key_Return, CONTROL)
     assert "Actions" in widget.pages[PAGE_KEYS[2]].notice.label.text()
     QTest.keyClick(window, Qt.Key.Key_J, CONTROL)
-    assert window.log_action.isChecked() and not widget.log_panel.isHidden()
+    assert window.log_action.isChecked()
+    assert not widget.log_panel.isHidden()
     QTest.keyClick(window, Qt.Key.Key_L, CONTROL)
-    assert widget.current_page() == "page_request" and widget.pages["page_request"].url_input.hasFocus()
+    assert widget.current_page() == "page_request"
+    assert widget.pages["page_request"].url_input.hasFocus()
 
 
 def test_themes(window):
@@ -93,12 +97,14 @@ def test_a_language_switch_keeps_what_was_typed(window):
     before.show_log(True)
     window.switch_language("Japanese")
     after = window.api_testka_widget
-    assert after is not before and after.current_page() == "page_executor"
+    assert after is not before
+    assert after.current_page() == "page_executor"
     assert after.pages["page_request"].build_spec() == spec
     assert after.pages["page_executor"].actions_editor.toPlainText() == "[half typed"
     assert after.pages["page_mock"].route_table.routes() == [("GET", "/mine", "200", "x")]
     assert after.environment_combo.findData("staging") > 0
-    assert window.log_action.isChecked() and not after.log_panel.isHidden()
+    assert window.log_action.isChecked()
+    assert not after.log_panel.isHidden()
 
 
 def test_a_half_typed_body_does_not_stop_a_language_switch(window):
@@ -145,5 +151,5 @@ def test_every_page_fits_the_smallest_window(window, qapp, language):
     for key in PAGE_KEYS:
         window.api_testka_widget.show_page(key)
         qapp.processEvents()
-        assert (window.width(), window.height()) == MINIMUM_SIZE, key
+        assert window.size().toTuple() == MINIMUM_SIZE, key
     assert isinstance(window.centralWidget(), QtWidgets.QWidget)

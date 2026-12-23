@@ -117,7 +117,8 @@ def test_import_page_converts_curl_and_says_what_is_wrong(widget):
     assert page.notice.property("level") == "error"
     page.curl_input.setPlainText("curl https://api.invalid/a")
     page.convert()
-    assert page.run_button.isEnabled() and "https://api.invalid/a" in page.preview.toPlainText()
+    assert page.run_button.isEnabled()
+    assert "https://api.invalid/a" in page.preview.toPlainText()
 
 
 # ---- records ----
@@ -142,7 +143,8 @@ def test_records_are_filtered_searched_and_compared(records):
     assert records.table.rowCount() == 1
     records.search_input.clear()
     records.table.selectRow(1)
-    assert '"id": 1' in records.detail_view.toPlainText() and not records.compare_button.isEnabled()
+    assert '"id": 1' in records.detail_view.toPlainText()
+    assert not records.compare_button.isEnabled()
     records.table.setRangeSelected(QtWidgets.QTableWidgetSelectionRange(1, 0, 2, 4), True)
     assert records.compare_button.isEnabled()
     records.compare()
@@ -170,7 +172,8 @@ def test_every_report_can_be_written_and_opened(records, settle, tmp_path, kind)
     settle(records)
     assert records.notice.property("level") == "success", records.notice.label.text()
     shown = records_page.written_report(kind, str(target))
-    assert shown.exists() and shown != Path(target.anchor)
+    assert shown.exists()
+    assert shown != Path(target.anchor)
     assert not records.notice.action_button.isHidden()
 
 
@@ -180,7 +183,8 @@ def test_clearing_asks_first(records, monkeypatch):
     records.ask_to_clear()
     assert records.table.rowCount() == 3
     records.ask_to_clear()
-    assert records.table.rowCount() == 0 and test_record_instance.test_record_list == []
+    assert records.table.rowCount() == 0
+    assert test_record_instance.test_record_list == []
 
 
 # ---- environments ----
@@ -195,7 +199,8 @@ def test_environments_are_edited_and_used(widget, variables):
     page.values_table.set_pairs({"base": "https://other.invalid"})
     assert variables.get("base") == "https://other.invalid"
     page.toggle_active()
-    assert variables.snapshot() == {} and widget.environment_combo.currentData() == ""
+    assert variables.snapshot() == {}
+    assert widget.environment_combo.currentData() == ""
 
 
 def test_the_sidebar_picks_the_environment(widget, variables):
@@ -221,7 +226,8 @@ def test_new_rename_delete_import_export(widget, monkeypatch, tmp_path):
     monkeypatch.setattr(environment_page.QInputDialog, "getText", lambda *_args, **_options: names.pop(0))
     page._new()
     page._new()
-    assert "dev" in page.notice.label.text() and page.env_list.count() == 1
+    assert "dev" in page.notice.label.text()
+    assert page.env_list.count() == 1
     page._rename()
     page._new()
     assert [env.name for env in widget.environments.list_envs()] == ["local"]
@@ -231,7 +237,8 @@ def test_new_rename_delete_import_export(widget, monkeypatch, tmp_path):
     assert json.loads(target.read_text(encoding="utf-8")) == {}
     monkeypatch.setattr(environment_page.QMessageBox, "question", lambda *_args: YES)
     page._delete()
-    assert page.env_list.count() == 0 and not page.activate_button.isEnabled()
+    assert page.env_list.count() == 0
+    assert not page.activate_button.isEnabled()
     page.import_file(str(target))
     assert page.env_list.count() == 1
     page.import_file(str(tmp_path / "missing.json"))
@@ -244,9 +251,11 @@ def test_openapi_page_offers_the_missing_tests(widget, settle, tmp_path):
     spec.write_text(json.dumps({"openapi": "3.0.0", "servers": [{"url": "https://api.invalid"}],
                                 "paths": {"/a": {"get": {"responses": {"200": {}}}}}}), encoding="utf-8")
     text, actions = spec_check(str(spec), 0.0)
-    assert "[UNTESTED] GET /a" in text and actions[0][1]["test_url"] == "https://api.invalid/a"
+    assert "[UNTESTED] GET /a" in text
+    assert actions[0][1]["test_url"] == "https://api.invalid/a"
     text, actions = generated_tests(str(spec), "noop")
-    assert json.loads(text) == actions and actions[0][0] == "AT_test_api_method"
+    assert json.loads(text) == actions
+    assert actions[0][0] == "AT_test_api_method"
     page = widget.pages["page_openapi"]
     page.spec_field.set_path(str(spec))
     page.check()
@@ -278,7 +287,8 @@ def test_load_result_is_summed_up(widget):
     assert load_page.load_headline({"problems": [], "summary": {}}).startswith("0 requests")
     page = widget.pages["page_load"]
     page._show(result)
-    assert page.notice.property("level") == "error" and '"requests": 40' in page.result_view.toPlainText()
+    assert page.notice.property("level") == "error"
+    assert '"requests": 40' in page.result_view.toPlainText()
 
 
 def test_trends_page(widget, settle, records, tmp_path):
@@ -297,10 +307,12 @@ def test_tools_page(widget, tmp_path):
     page = widget.pages["page_tools"]
     page.json_input.setPlainText("{nope")
     page.format_json()
-    assert page.notice.property("level") == "error" and page.json_input.toPlainText() == "{nope"
+    assert page.notice.property("level") == "error"
+    assert page.json_input.toPlainText() == "{nope"
     page.json_input.setPlainText('{"a":1}')
     page.format_json()
-    assert page.json_input.toPlainText() == '{\n  "a": 1\n}' and page.notice.isHidden()
+    assert page.json_input.toPlainText() == '{\n  "a": 1\n}'
+    assert page.notice.isHidden()
     page.left_input.setPlainText('{"a": 1}')
     page.right_input.setPlainText('{"a": 2}')
     page.compare()

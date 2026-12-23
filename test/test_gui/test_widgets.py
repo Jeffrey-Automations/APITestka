@@ -35,11 +35,13 @@ def test_a_notice_says_it_on_the_page_and_in_the_log(page):
         api_testka_ui_queue.get_nowait()
     clicked = []
     page.notify("Wrote it", action=("Open", lambda: clicked.append(1)))
-    assert not page.notice.isHidden() and page.notice.property("level") == "success"
+    assert not page.notice.isHidden()
+    assert page.notice.property("level") == "success"
     page.notice.action_button.click()
     assert clicked == [1]
     page.fail("Broken")
-    assert page.notice.label.text() == "Broken" and page.notice.property("level") == "error"
+    assert page.notice.label.text() == "Broken"
+    assert page.notice.property("level") == "error"
     assert page.notice.action_button.isHidden()
     assert [api_testka_ui_queue.get_nowait() for _ in range(2)] == ["Wrote it", "Error: Broken"]
 
@@ -54,10 +56,13 @@ def test_a_task_disables_its_button_and_shows_that_it_works(page, settle):
     release, results = threading.Event(), []
     button = plain_button("Go", lambda: None)
     page.run_task(lambda: release.wait(20), results.append, button=button)
-    assert not button.isEnabled() and not page.busy.isHidden()
+    assert not button.isEnabled()
+    assert not page.busy.isHidden()
     release.set()
     settle(page)
-    assert results == [True] and button.isEnabled() and page.busy.isHidden()
+    assert results == [True]
+    assert button.isEnabled()
+    assert page.busy.isHidden()
 
 
 @pytest.mark.parametrize(("error", "traceback_logged"), [(APITesterException("expected"), False),
@@ -84,7 +89,8 @@ def test_a_file_can_be_dropped_on_a_path_field(tmp_path):
     field.line_edit.dragEnterEvent(enter)
     move = QDragMoveEvent(QPoint(2, 2), copy, data, button, keys)
     field.line_edit.dragMoveEvent(move)
-    assert enter.isAccepted() and move.isAccepted()
+    assert enter.isAccepted()
+    assert move.isAccepted()
     field.line_edit.dropEvent(QDropEvent(QPointF(2, 2), copy, data, button, keys))
     assert Path(field.path()) == tmp_path / "a.json"
 

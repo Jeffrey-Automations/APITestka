@@ -131,7 +131,8 @@ def test_copy_as_action(page):
     page.load_spec(FULL_SPEC)
     page.copy_as_action()
     command, options = json.loads(QtWidgets.QApplication.clipboard().text())
-    assert command == "AT_test_api_method" and options["json"] == {"n": 1}
+    assert command == "AT_test_api_method"
+    assert options["json"] == {"n": 1}
 
 
 def test_find_goes_round(page):

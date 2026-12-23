@@ -35,5 +35,6 @@ def test_exists_needs_no_value():
 def test_nothing_to_check_and_a_condition_twice():
     assert rows_to_checks([CheckRow("", "$eq", "1")]) is None
     assert checks_to_rows(None) == []
+    twice = [CheckRow("status_code", "$eq", "200"), CheckRow("status_code", "$eq", "201")]
     with pytest.raises(ValueError, match="status_code"):
-        rows_to_checks([CheckRow("status_code", "$eq", "200"), CheckRow("status_code", "$eq", "201")])
+        rows_to_checks(twice)

@@ -218,8 +218,6 @@ def send_request(spec: RequestSpec) -> RequestOutcome:
         raise APITesterException("the URL is empty")
     options = {"http_method": spec.method, "test_url": spec.url.strip(), **request_options(spec), **_switches(spec)}
     options = render_template(options, store=variable_store, strict=True)
-    if "auth" in options:
-        options["auth"] = tuple(options["auth"])
     checks = render_template(spec.checks or {}, store=variable_store, strict=True)
     result = _call_backend(spec, {**options, "record_request_info": False, "result_check_dict": _ANY_STATUS})
     if not isinstance(result, dict) or not isinstance(result.get("response_data"), dict):

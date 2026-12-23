@@ -57,3 +57,10 @@ def test_soap_checks_are_not_dropped(mock_url):
     assert requests_request("post", f"{mock_url}/post", soap=True, timeout=30,
                             result_check_dict={"status_code": 201}) is None
     assert "status_code: value should be 201" in record.error_record_list[0][1]
+
+
+@BACKENDS
+@pytest.mark.parametrize("auth", [["ann", "secret"], ("ann", "secret")], ids=["from JSON", "from Python"])
+def test_basic_authorization_as_a_pair(send, auth, mock_url):
+    sent = send("get", f"{mock_url}/get", timeout=30, auth=auth)["response_data"]["json"]["headers"]
+    assert sent["Authorization"] == "Basic YW5uOnNlY3JldA=="

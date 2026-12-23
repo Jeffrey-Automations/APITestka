@@ -89,14 +89,10 @@ WebSocket、SSE、GraphQL 與 gRPC 有\ :doc:`各自的命令 <../protocols/prot
 
 .. code-block:: json
 
-   [
-     ["AT_basic_auth_header", {"username": "{{user}}", "password": "{{password}}",
-                               "extract": {"basic": "result.Authorization"}}],
-     ["AT_test_api_method", {"http_method": "get", "test_url": "{{base}}/me", "headers": {"Authorization": "{{basic}}"}}]
-   ]
+   ["AT_test_api_method", {"http_method": "get", "test_url": "{{base}}/me", "auth": ["{{user}}", "{{password}}"]}]
 
-在 Python 裡也可以用 ``auth=("ann", "secret")``；JSON 沒有 tuple，所以動作檔要送出標頭。token、OAuth 2.0、JWT 與 AWS
-簽章見\ :doc:`安全 <../security_advanced/security_advanced_doc>`。
+``auth`` 是 basic 授權的名稱與密碼。token 則放在標頭，例如 ``"headers": {"Authorization": "Bearer {{token}}"}``。OAuth 2.0、JWT 與
+AWS 簽章見\ :doc:`安全 <../security_advanced/security_advanced_doc>`。
 
 Session
 -------

@@ -53,18 +53,15 @@ def test_every_command_is_described():
     assert [name for name, text in names.items() if name.startswith("AT_") and not text] == []
 
 
-def test_python_objects_and_own_commands():
-    commands = dict(executor.event_dict)
+def test_python_objects_and_own_commands(monkeypatch):
+    monkeypatch.setattr(executor, "event_dict", dict(executor.event_dict))
 
     def my_check(value: int = 5):
         return value
 
     add_command_to_executor({"my_check": my_check})
-    try:
-        rules = {rule["if"]["items"][0]["const"]: rule["then"]["items"][1]["then"]["properties"]
-                 for rule in action_file_schema()["definitions"]["action"]["allOf"]}
-    finally:
-        executor.event_dict = commands
+    rules = {rule["if"]["items"][0]["const"]: rule["then"]["items"][1]["then"]["properties"]
+             for rule in action_file_schema()["definitions"]["action"]["allOf"]}
     assert rules["my_check"]["value"] == {"type": ["integer", "string"], "default": 5}
     assert "runner" not in rules["AT_for_each_row"]
     assert "transport" not in rules["AT_probe_ssrf"]

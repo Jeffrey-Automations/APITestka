@@ -85,7 +85,7 @@ Command Line
 Each failure is one line on stderr. The exit status is 0 when everything passed, 1 when something failed or a report could not
 be written, and 2 when there was nothing to run: no such path, a profile that cannot be loaded, or a tag that no action has.
 
-Reports are written into folders that exist. The files of a folder and its subfolders run one after the other, and variables
+Reports are written into folders that exist. The files of a folder and its subfolders run in the order of their paths, and variables
 carry over; to run files independently of each other, use :doc:`pytest <../pytest/pytest_doc>`.
 
 ``apitestka validate``

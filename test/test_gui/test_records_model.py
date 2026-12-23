@@ -28,8 +28,11 @@ def test_credentials_are_masked_and_the_body_is_there_once():
 
 def test_filter_and_search():
     row = RecordRow(False, "POST", "https://api.invalid/Orders", error="timed out")
-    assert row.matches(ALL, "") and row.matches(FAILED, "orders") and row.matches(ALL, "TIMED")
-    assert not row.matches(PASSED, "") and not row.matches(ALL, "users")
+    assert row.matches(ALL, "")
+    assert row.matches(FAILED, "orders")
+    assert row.matches(ALL, "TIMED")
+    assert not row.matches(PASSED, "")
+    assert not row.matches(ALL, "users")
 
 
 def test_compare_two_answers():

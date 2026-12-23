@@ -49,5 +49,6 @@ def test_unreadable_files_name_the_file(tmp_path):
         import_file(str(broken))
     with pytest.raises(APITesterException):
         import_file(str(tmp_path / "missing.json"))
+    other = _write(tmp_path / "other.json", {"a": 1})
     with pytest.raises(APITesterException, match="neither"):
-        import_file(_write(tmp_path / "other.json", {"a": 1}))
+        import_file(other)

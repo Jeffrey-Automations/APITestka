@@ -16,7 +16,7 @@
    build_jwt({"sub": "ann"}, "signing-key")           # needs the security extra
 
 ``aws_sigv4_headers(method, url, region, service, access_key, secret_key)`` 會為 AWS 簽署請求，同樣需要 ``security`` extra。在動作檔裡用
-``extract`` 保留結果，見 :doc:`HTTP 請求 <../http/http_doc>`。
+``extract`` 保留結果，見\ :doc:`動作檔 <../executor/executor_doc>`。
 
 OAuth 2.0
 ~~~~~~~~~

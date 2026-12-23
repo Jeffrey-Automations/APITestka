@@ -7,6 +7,7 @@ from requests import Response, Session, delete, get, head, options, patch, post,
 from requests.structures import CaseInsensitiveDict
 
 from je_api_testka.connection.cassette_session import active_cassette
+from je_api_testka.connection.connection_options import with_auth_pair
 from je_api_testka.requests_wrapper.requests_cassette import SESSION_PREFIX, send_through_cassette
 from je_api_testka.requests_wrapper.requests_data import get_requests_data
 from je_api_testka.utils.exception.exception_tags import (
@@ -89,7 +90,7 @@ def send_requests(http_method: str, test_url: str, verify: bool = True, timeout:
         f"timeout: {timeout} allow_redirects: {allow_redirects} options: {option_names(kwargs)}"
     )
     method = get_http_method(http_method)
-    call = {"verify": verify, "timeout": timeout, "allow_redirects": allow_redirects, **kwargs}
+    call = {"verify": verify, "timeout": timeout, "allow_redirects": allow_redirects, **with_auth_pair(kwargs)}
     cassette = active_cassette()
     with trace_request(http_method.lower().removeprefix(SESSION_PREFIX), test_url) as span:
         if cassette is None:

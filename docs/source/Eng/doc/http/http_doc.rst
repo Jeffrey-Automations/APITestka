@@ -90,14 +90,11 @@ Authorization
 
 .. code-block:: json
 
-   [
-     ["AT_basic_auth_header", {"username": "{{user}}", "password": "{{password}}",
-                               "extract": {"basic": "result.Authorization"}}],
-     ["AT_test_api_method", {"http_method": "get", "test_url": "{{base}}/me", "headers": {"Authorization": "{{basic}}"}}]
-   ]
+   ["AT_test_api_method", {"http_method": "get", "test_url": "{{base}}/me", "auth": ["{{user}}", "{{password}}"]}]
 
-In Python, ``auth=("ann", "secret")`` works too; JSON has no tuples, so an action file sends the header. Tokens, OAuth 2.0, JWT
-and AWS signatures are in :doc:`Security <../security_advanced/security_advanced_doc>`.
+``auth`` is the name and the password of basic authorization. A token goes into the header, as in
+``"headers": {"Authorization": "Bearer {{token}}"}``. OAuth 2.0, JWT and AWS signatures are in
+:doc:`Security <../security_advanced/security_advanced_doc>`.
 
 Sessions
 --------
