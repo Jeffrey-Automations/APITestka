@@ -1,7 +1,7 @@
 # APITestka Architecture
 
 > Short overview for people and agents.
-> Last verified: 2026-09-22 against `ca9a952` on `dev`.
+> Last verified: 2026-12-23 against `4fbf575` on `feat/action-file-language`.
 
 ## 1. Purpose
 

@@ -12,7 +12,7 @@ from __future__ import annotations
 import base64
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from datetime import datetime
 from pathlib import Path
 from time import perf_counter
@@ -82,7 +82,7 @@ def _read_options(options: Optional[Mapping[str, Any]]) -> GrpcOptions:
     try:
         return GrpcOptions(**(options or {}))
     except TypeError as error:
-        raise APITesterException(f"gRPC options take {sorted(GrpcOptions.__dataclass_fields__)}") from error
+        raise APITesterException(f"gRPC options take {sorted(option.name for option in fields(GrpcOptions))}") from error
 
 
 def _read_metadata(metadata: Optional[Mapping[str, Any]]) -> List[Tuple[str, Any]]:
@@ -165,25 +165,33 @@ def _body_fields(messages: List[bytes], stream: bool, codec: Optional[ProtobufMe
     return {"json": values[0], "text": text, "content": messages[0]}
 
 
+def _prepare(target: str, method: str, message: Payload, call_settings: Mapping[str, Any],
+             options: GrpcOptions) -> Tuple[_Call, Optional[ProtobufMethod]]:
+    """Check the call and encode its message."""
+    path = _METHOD_PATH.fullmatch(method)
+    if path is None:
+        raise APITesterException(f"a gRPC method is written package.Service/Method, not {method!r}")
+    service, name = path.groups()
+    codec = ProtobufMethod(options.descriptor_set, service, name) if options.descriptor_set else None
+    return _Call(
+        target=target, path=f"/{service}/{name}",
+        payload=codec.encode(message) if codec is not None else _wire_bytes(message),
+        metadata=_read_metadata(call_settings["metadata"]), timeout=call_settings["timeout"],
+        stream=options.stream or (codec is not None and codec.server_streaming)), codec
+
+
 def _exchange(target: str, method: str, message: Payload, call_settings: Mapping[str, Any],
               options: GrpcOptions) -> dict:
     """Make the call and return its record, whatever status it ended with."""
     grpc = _import_grpc()
-    path = _METHOD_PATH.fullmatch(method)
-    if path is None:
-        raise APITesterException(f"a gRPC method is written package.Service/Method, not {method!r}")
-    codec = ProtobufMethod(options.descriptor_set, *path.groups()) if options.descriptor_set else None
-    payload = codec.encode(message) if codec is not None else _wire_bytes(message)
-    stream = options.stream or (codec is not None and codec.server_streaming)
-    call = _Call(target, "/{}/{}".format(*path.groups()), payload, _read_metadata(call_settings["metadata"]),
-                 call_settings["timeout"], stream)
+    call, codec = _prepare(target, method, message, call_settings, options)
     start_time, started = datetime.now(), perf_counter()
     messages, sent = _send(grpc, call, options)
     elapsed = perf_counter() - started
     return {
         "url": _url(target, method, options), "request_method": "GRPC",
         "status_code": sent.code().name, "status_message": sent.details() or "",
-        **_body_fields(messages, stream, codec),
+        **_body_fields(messages, call.stream, codec),
         "headers": _metadata_dict(sent.initial_metadata()), "trailers": _metadata_dict(sent.trailing_metadata()),
         "request_body": message if isinstance(message, str) or message is None else repr(message),
         "request_time_sec": elapsed, "start_time": str(start_time), "end_time": str(datetime.now()),
