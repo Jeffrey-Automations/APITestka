@@ -61,7 +61,7 @@ record-replay proxy、安全性檢測、平行執行 runner,以及給 Claude 用
 | **報告** | HTML / JSON / XML / **JUnit / Allure / Markdown** / shields.io badge / SQLite 趨勢資料庫 / Run diff / 各端點延遲趨勢與異常偵測 |
 | **生態整合** | Slack / Teams / Discord webhook、GitHub PR comment、cURL & HAR 匯入、OpenAPI / Postman 匯入、LoadDensity 負載測試橋接 |
 | **CLI / DX** | 子命令式 CLI、REPL、終端摘要、Shell completion、Scaffold |
-| **安全** | Auth helper(Basic / Bearer / JWT / AWS SigV4)、Header / CORS / Rate limit / SSRF probe、pip-audit、Fuzz |
+| **安全** | Auth helper(Basic / Bearer / JWT / OAuth2 / AWS SigV4)、Header / CORS / Rate limit / SSRF probe、pip-audit、Fuzz |
 | **Spec 反推** | 測試紀錄 → OpenAPI、JSON Schema 推斷、OpenAPI changelog、測試即規格迴路(偏移、覆蓋率、替缺口產生測試) |
 | **契約測試** | 從測試執行產生 Pact v2 消費者契約、提供端驗證、與 OpenAPI 雙向比對 |
 | **AI** | 可插拔後端,LLM 不可用時自動退回確定性 fallback;附 Anthropic 參考實作 |
@@ -498,6 +498,10 @@ JSON action:`AT_write_load_test` 寫出 LoadDensity 檔案;`AT_run_load_test` �
                       "thresholds": {"max_failure_rate": 0.01, "max_p95_ms": 500}}]
 ```
 
+**Socket 伺服器。** `start_apitestka_socket_server()` 會執行任何連得上的人送來的 action。設定
+`APITESTKA_SOCKET_TOKEN`(或傳入 `secret=`)後,每個請求的第一行都必須是 `AUTH <secret>`。連線沒有加密,
+所以請讓伺服器留在 `localhost` 或可信任的網路。
+
 ### CLI / 開發體驗
 
 ```bash
@@ -508,7 +512,7 @@ apitestka run tests/ --report junit:junit.xml --report html:run   # html、json�
 apitestka run tests/ --allow-package my_helpers                   # 見核心概念的套件閘門
 apitestka create my_project
 apitestka mock --port 9000
-apitestka import openapi.json out.json --format openapi
+apitestka import openapi.json out.json --base-url '{{base}}'    # 含範例參數、內容與預期狀態碼
 apitestka repl                          # JSON action REPL
 apitestka summary                       # ANSI 彩色摘要
 apitestka scaffold https://api/x out.json
@@ -540,6 +544,17 @@ probe_rate_limit("https://api/x", burst=20)
 probe_ssrf("https://api/fetch", parameter="url")
 run_pip_audit()
 ```
+
+`fetch_oauth2_token(token_url, client_id, client_secret)` 會取得 OAuth 2.0 token(`grant` 沒有指定時是
+`client_credentials`)。在 action 檔裡用 `extract` 留下它,下一個請求就能使用:
+
+```json
+["AT_fetch_oauth2_token", {"token_url": "{{auth}}/token", "client_id": "app", "client_secret": "{{secret}}",
+                           "extract": {"token": "result.access_token"}}],
+["AT_test_api_method", {"http_method": "get", "test_url": "{{base}}/me", "headers": {"Authorization": "Bearer {{token}}"}}]
+```
+
+token 與 client secret 不會寫進日誌、測試紀錄或 cassette。
 
 ### OpenAPI 反推
 

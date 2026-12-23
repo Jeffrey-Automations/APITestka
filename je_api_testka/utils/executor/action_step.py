@@ -49,7 +49,7 @@ REQUEST_COMMANDS = frozenset({
 RENDERED_COMMANDS = REQUEST_COMMANDS | {
     "AT_set_variable",
     "AT_basic_auth_header", "AT_bearer_token_header", "AT_build_jwt", "AT_aws_sigv4_headers",
-    "AT_cors_preflight", "AT_probe_rate_limit", "AT_probe_ssrf", "AT_scan_security_headers",
+    "AT_fetch_oauth2_token", "AT_cors_preflight", "AT_probe_rate_limit", "AT_probe_ssrf", "AT_scan_security_headers",
     "AT_check_json_schema", "AT_check_jsonpath", "AT_assert_snapshot", "AT_diff_payloads",
     "AT_verify_contract", "AT_notify_via_webhook", "AT_post_pr_comment",
 }

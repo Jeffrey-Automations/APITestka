@@ -41,7 +41,7 @@ HAR / cURL 匯入器、record-replay proxy、安全檢測、平行 runner、給 
    * - **CLI / DX**
      - 子命令式 CLI、REPL、終端摘要、Shell completion、Scaffold
    * - **安全**
-     - Auth helper(Basic / Bearer / JWT / AWS SigV4)、Header / CORS /
+     - Auth helper(Basic / Bearer / JWT / OAuth2 / AWS SigV4)、Header / CORS /
        Rate limit / SSRF probe、pip-audit、Fuzz
    * - **Spec 反推**
      - 測試紀錄 → OpenAPI、JSON Schema 推斷、OpenAPI changelog、測試即規格迴路

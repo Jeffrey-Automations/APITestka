@@ -8,6 +8,7 @@ from je_api_testka.security.cors_check import cors_preflight
 from je_api_testka.security.cve_check import run_pip_audit
 from je_api_testka.security.fuzz import fuzz_string_inputs, fuzz_value_pool
 from je_api_testka.security.header_scan import scan_security_headers
+from je_api_testka.security.oauth2 import fetch_oauth2_token
 from je_api_testka.security.rate_limit_probe import RateLimitProbe, probe_rate_limit
 from je_api_testka.security.ssrf_check import SSRFFinding, probe_ssrf
 
@@ -19,6 +20,7 @@ __all__ = [
     "bearer_token_header",
     "build_jwt",
     "cors_preflight",
+    "fetch_oauth2_token",
     "fuzz_string_inputs",
     "fuzz_value_pool",
     "probe_rate_limit",

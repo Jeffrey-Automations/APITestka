@@ -43,7 +43,7 @@ Features
    * - **CLI / DX**
      - Subcommand CLI, REPL, terminal summary, shell completion, scaffold
    * - **Security**
-     - Auth helpers (Basic / Bearer / JWT / AWS SigV4), header / CORS /
+     - Auth helpers (Basic / Bearer / JWT / OAuth2 / AWS SigV4), header / CORS /
        rate-limit / SSRF probes, pip-audit wrapper, fuzz inputs
    * - **Spec inference**
      - Test record → OpenAPI, JSON Schema inference, OpenAPI changelog,

@@ -49,6 +49,7 @@ from je_api_testka.security.cors_check import cors_preflight
 from je_api_testka.security.cve_check import run_pip_audit
 from je_api_testka.security.fuzz import fuzz_string_inputs
 from je_api_testka.security.header_scan import scan_security_headers
+from je_api_testka.security.oauth2 import fetch_oauth2_token
 from je_api_testka.security.rate_limit_probe import probe_rate_limit
 from je_api_testka.security.ssrf_check import probe_ssrf
 from je_api_testka.spec.openapi_changelog import openapi_changelog
@@ -247,6 +248,7 @@ class Executor(ActionExecutor):
             "AT_basic_auth_header": basic_auth_header,
             "AT_bearer_token_header": bearer_token_header,
             "AT_build_jwt": build_jwt,
+            "AT_fetch_oauth2_token": fetch_oauth2_token,
             "AT_aws_sigv4_headers": aws_sigv4_headers,
             # Security scans
             "AT_scan_security_headers": scan_security_headers,

@@ -70,7 +70,7 @@ def _cmd_mock(args: argparse.Namespace) -> int:
 def _cmd_import(args: argparse.Namespace) -> int:
     from je_api_testka.cli.import_specs import convert_spec_file
 
-    actions = convert_spec_file(args.input, args.format)
+    actions = convert_spec_file(args.input, args.format, args.base_url)
     output = Path(args.output)
     output.write_text(json.dumps(actions, indent=2, ensure_ascii=False), encoding="utf-8")
     return 0
@@ -193,6 +193,8 @@ def build_parser() -> argparse.ArgumentParser:
         default="openapi",
         help="Source spec format",
     )
+    import_parser.add_argument("--base-url", default="",
+                               help="OpenAPI: use this instead of the document's server, e.g. '{{base}}'")
     import_parser.set_defaults(func=_cmd_import)
 
     repl_parser = sub.add_parser("repl", help="Interactive JSON-action REPL")

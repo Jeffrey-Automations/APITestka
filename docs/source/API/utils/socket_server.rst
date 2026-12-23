@@ -6,13 +6,16 @@ Socket Server
 
    def start_apitestka_socket_server(
        host: str = "localhost",
-       port: int = 9939
+       port: int = 9939,
+       secret: str | None = None
    ):
 
 Start a TCP socket server for remote command execution.
 
 :param host: server host (default: ``"localhost"``)
 :param port: server port (default: ``9939``)
+:param secret: a request must start with the line ``AUTH <secret>``; by default the environment variable
+   ``APITESTKA_SOCKET_TOKEN``, and none when that is unset
 :return: TCPServer instance
 
 The server accepts JSON-formatted action lists via TCP and executes them.

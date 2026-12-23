@@ -65,7 +65,7 @@ server for Claude, and more.
 | **Reports** | HTML / JSON / XML / **JUnit / Allure / Markdown** / shields.io badge / SQLite trend store / run diff / per-endpoint latency trends with anomaly detection |
 | **Integrations** | Slack / Teams / Discord webhook, GitHub PR comment, cURL & HAR importers, OpenAPI / Postman importer, LoadDensity load-test bridge |
 | **CLI / DX** | Subcommand CLI, REPL, terminal summary, shell completion, scaffold |
-| **Security** | Auth helpers (Basic / Bearer / JWT / AWS SigV4), header / CORS / rate-limit / SSRF probes, pip-audit wrapper, fuzz inputs |
+| **Security** | Auth helpers (Basic / Bearer / JWT / OAuth2 / AWS SigV4), header / CORS / rate-limit / SSRF probes, pip-audit wrapper, fuzz inputs |
 | **Spec inference** | Test record → OpenAPI, JSON Schema inference, OpenAPI changelog, test-as-spec loop (drift, coverage, generated tests for gaps) |
 | **Contract testing** | Pact v2 consumer contracts from test runs, provider verification, bidirectional check against OpenAPI |
 | **AI** | Pluggable backend with deterministic fallback for test generation, fake data, failure classification; Anthropic reference backend |
@@ -526,6 +526,10 @@ action when a threshold is broken.
                       "thresholds": {"max_failure_rate": 0.01, "max_p95_ms": 500}}]
 ```
 
+**Socket server.** `start_apitestka_socket_server()` runs the actions of anyone who can connect to it. Set
+`APITESTKA_SOCKET_TOKEN` (or pass `secret=`) and every request must start with the line `AUTH <secret>`. The
+connection is not encrypted, so keep the server on `localhost` or a trusted network.
+
 ### CLI / Developer Experience
 
 ```bash
@@ -536,7 +540,7 @@ apitestka run tests/ --report junit:junit.xml --report html:run   # html, json, 
 apitestka run tests/ --allow-package my_helpers                   # see Package gate under Core Concepts
 apitestka create my_project
 apitestka mock --port 9000
-apitestka import openapi.json out.json --format openapi
+apitestka import openapi.json out.json --base-url '{{base}}'    # example parameters and body, expected status
 apitestka repl                          # JSON action REPL
 apitestka summary                       # ANSI-coloured summary
 apitestka scaffold https://api/x out.json
@@ -588,6 +592,17 @@ probe_rate_limit("https://api/x", burst=20)
 probe_ssrf("https://api/fetch", parameter="url")
 run_pip_audit()                                      # delegates to pip-audit
 ```
+
+`fetch_oauth2_token(token_url, client_id, client_secret)` gets an OAuth 2.0 token (`client_credentials` unless
+`grant` names another one). In an action file, keep it with `extract` and use it in the next request:
+
+```json
+["AT_fetch_oauth2_token", {"token_url": "{{auth}}/token", "client_id": "app", "client_secret": "{{secret}}",
+                           "extract": {"token": "result.access_token"}}],
+["AT_test_api_method", {"http_method": "get", "test_url": "{{base}}/me", "headers": {"Authorization": "Bearer {{token}}"}}]
+```
+
+The token and the client secret are not logged, recorded or written to a cassette.
 
 ### OpenAPI Inference
 

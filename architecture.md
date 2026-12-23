@@ -26,15 +26,15 @@ CLI, a TCP socket server, an MCP server, a pytest plugin and an optional PySide6
 | `je_api_testka/utils/generate_report/` | HTML, JSON, XML, JUnit, Allure and Markdown reports; badge, run diff, trend store; per-endpoint latency history and anomaly detection (`latency_trends.py`, same SQLite file) and the HTML trend report (`trend_report.py`) |
 | `je_api_testka/utils/callback/` | `callback_executor` (je_action_core's callback executor): run a trigger command, then a callback; a failure is logged and returns `None` |
 | `je_api_testka/utils/mock_server/` | `flask_mock_server_instance` with dynamic, template, proxy, webhook and OpenAPI routes, plus fault injection; `WebSocketMockServer` (`websocket_mock.py`) and `GrpcStubServer` (`grpc_stub.py`) run in background threads; `protocol_mocks.py` keeps one of each for JSON actions; `mock_config.py` reads `apitestka mock --config` |
-| `je_api_testka/utils/socket_server/` | `start_apitestka_socket_server`: je_action_core's TCP action server running `execute_action` (port 9939) |
+| `je_api_testka/utils/socket_server/` | `start_apitestka_socket_server`: je_action_core's TCP action server running `execute_action` (port 9939); with a secret it uses the core's `SecretHeaderRequestHandler` |
 | `je_api_testka/utils/package_manager/` | `package_manager` (je_action_core's, gate on): loads an installed package's members into the executor |
 | `je_api_testka/utils/project/` | `create_project_dir` scaffolding (keyword and executor templates) |
 | `je_api_testka/utils/{json,xml,file_process,logging,exception,retry,observability}/` | JSON (je_action_core's `ActionJsonFile` with APITestka's messages) and XML I/O, directory listing (je_action_core's), `apitestka_logger` (file at `$APITESTKA_LOG_FILE` or `~/.je_api_testka/logs/APITestka.log`, opened on first use; the root logger is left alone), exception hierarchy, `RetryPolicy`, OpenTelemetry hooks (`trace_request` is around every request of the HTTP wrappers; off unless `APITESTKA_OTEL` or `enable_tracing` says so) |
 | `je_api_testka/data/` | Variable store, template rendering, env profiles, fake-data helpers, data rows |
 | `je_api_testka/connection/` | Connection options, DNS override, record/replay cassettes; `cassette_session.py` holds the cassette in use, which `requests_wrapper/requests_cassette.py` and `httpx_wrapper/httpx_cassette.py` answer from and record to |
-| `je_api_testka/diff/`, `spec/` | Response and contract diff, SLA checks; schema inference, records → OpenAPI (`records_to_openapi`; `openapi_export` reads saved JSON reports and writes the spec), OpenAPI changelog, path-template matching (`path_templates`), deterministic examples (`examples`), test-as-spec loop (`spec_loop`: drift, coverage, missing tests, inferred document) |
+| `je_api_testka/diff/`, `spec/` | Response and contract diff, SLA checks; schema inference, records → OpenAPI (`records_to_openapi`; `openapi_export` reads saved JSON reports and writes the spec), OpenAPI changelog, path-template matching (`path_templates`), deterministic examples (`examples`) and the request actions built from them (`openapi_actions`, used by `apitestka import` and the AI fallback), test-as-spec loop (`spec_loop`: drift, coverage, missing tests, inferred document) |
 | `je_api_testka/contract/` | Pact v2 consumer contracts from records (`pact.py`), matching rules (`matching.py`), provider verification (`verifier.py`), bidirectional check against an OpenAPI document (`openapi_compat.py`, `openapi_schema.py`), file-level steps for the executor and CLI (`commands.py`) |
-| `je_api_testka/security/` | Auth header helpers, CORS/SSRF/rate-limit probes, header scan, fuzzing, `pip-audit` wrapper |
+| `je_api_testka/security/` | Auth header helpers, OAuth 2.0 token fetch (`oauth2`), CORS/SSRF/rate-limit probes, header scan, fuzzing, `pip-audit` wrapper |
 | `je_api_testka/runner/` | Parallel runner, tag filter, dependency ordering of actions, one run per data row (`data_driven.py`), selection and batching for `apitestka run` (`suite.py`) |
 | `je_api_testka/integrations/` | cURL and HAR import, webhook notify, GitHub PR comment; LoadDensity bridge (`load_density.py` converts requests to LoadDensity tasks, `load_density_runner.py` runs them out of process and judges the summary, `load_density_commands.py` for the executor and CLI) |
 | `je_api_testka/ai/` | Pluggable text-completion backend (no-op by default) used by test generation, failure classification and fake payloads; `AnthropicAIBackend` (`ai` extra) is the reference implementation; selection by `set_ai_backend` / `select_ai_backend` / `AT_select_ai_backend` or `APITESTKA_AI_BACKEND` on first use |
@@ -71,7 +71,7 @@ CLI, a TCP socket server, an MCP server, a pytest plugin and an optional PySide6
   `mcp` extra, mcp 1.x or 2.x: `build_server` registers the handlers with the 1.x `list_tools()`/`call_tool()`
   decorators or passes them to the 2.x `Server(on_list_tools=..., on_call_tool=...)`). Tools are the `apitestka_*` `MCPToolSpec` entries in `APITESTKA_TOOLS`
   (`mcp_server/tool_definitions.py`).
-- **TCP socket server**: `start_apitestka_socket_server(host="localhost", port=9939)` takes one JSON
+- **TCP socket server**: `start_apitestka_socket_server(host="localhost", port=9939, secret=None)` (secret also from `APITESTKA_SOCKET_TOKEN`; a request then starts with `AUTH <secret>` and a newline) takes one JSON
   action list per connection. It replies with each return value, then `Return_Data_Over_JE`.
   `quit_server` stops it.
 - **pytest plugin**: `pytest11` entry `apitestka = je_api_testka.pytest_plugin.plugin` provides
@@ -201,7 +201,7 @@ MCP host → apitestka-mcp → build_server → dispatch_tool(name, args) → AP
   - **callback executor**: legacy checks, a failure returns `None`;
   - **socket server**: reads the 8192-byte prefix, answers every error.
 
-  It is a PyPI dependency (`je_action_core>=0.0.1`; hash-locked in `.github/requirements/ci.txt`). ActionCore lists
+  It is a PyPI dependency (`je_action_core>=0.0.4`; hash-locked in `.github/requirements/ci.txt`). ActionCore lists
   APITestka in its own §6.
 - **Sibling executors** share the action-list shape and the `Return_Data_Over_JE` socket terminator,
   but differ in command prefix (`AT_` here, `LD_` LoadDensity, `MT_` MailThunder, `FA_` FileAutomation),
