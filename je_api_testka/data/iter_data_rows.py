@@ -13,7 +13,8 @@ from typing import Iterator, List
 def iter_csv_rows(file_path: str, delimiter: str = ",") -> Iterator[dict]:
     """Yield rows from a CSV file as dictionaries keyed by header."""
     target = Path(file_path)
-    with target.open("r", encoding="utf-8", newline="") as handle:
+    # utf-8-sig: Excel saves CSV with a byte order mark, which would become part of the first header.
+    with target.open("r", encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle, delimiter=delimiter)
         for row in reader:
             yield row

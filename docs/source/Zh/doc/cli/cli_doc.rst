@@ -77,7 +77,7 @@ TestPioneer 啟動 runner 時會把 ``TEST_PIONEER_ARTIFACT_DIR`` 設為該次�
    * - 子命令
      - 說明
    * - ``run PATH``
-     - 執行一個動作 JSON 檔，或目錄裡每個 JSON 檔
+     - 執行一個動作 JSON 檔，或目錄裡每個 JSON 檔（選項見下節）
    * - ``create PATH``
      - 建立專案目錄
    * - ``mock [--host] [--port] [--config]``
@@ -106,6 +106,40 @@ TestPioneer 啟動 runner 時會把 ``TEST_PIONEER_ARTIFACT_DIR`` 設為該次�
      - 記錄各端點延遲、檢查最近一次執行是否異常（異常時結束碼 1）、寫出 HTML 趨勢報告
    * - ``spec check SPEC``
      - 拿已提交的 OpenAPI 文件和測試比對：偏移、覆蓋率、缺少的測試（見測試即規格迴路一章）
+
+``run`` 的選項
+--------------
+
+.. code-block:: bash
+
+   apitestka run tests/ --env envs/dev.json --var user=ann --tag smoke --parallel 8 --report junit:junit.xml
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - 選項
+     - 說明
+   * - ``--env FILE``
+     - 先載入環境設定檔；可重複，後面的檔案優先
+   * - ``--var NAME=VALUE``
+     - 設定一個變數，優先於設定檔；可重複
+   * - ``--tag TAG``
+     - 只執行有這個標籤的動作，以及它們 ``depends_on`` 的動作；可重複
+   * - ``--include-untagged``
+     - 搭配 ``--tag``，也執行沒有標籤的動作
+   * - ``--parallel N``
+     - 最多同時送出 N 個互不相依的請求
+   * - ``--report FORMAT:PATH``
+     - 執行後寫出報告：``html``、``json``、``xml``、``junit``、``markdown`` 或 ``allure``；可重複
+   * - ``--allow-package NAME``
+     - 允許 ``AT_add_package_to_executor`` 載入這個套件；可重複（見套件閘門）
+
+使用 ``--parallel`` 時，請求會等待它 ``depends_on`` 的動作，以及用 ``extract`` 設定它所用變數的請求。
+其他命令（載入設定檔、啟動模擬伺服器、寫報告）會在原本的位置單獨執行。
+
+每筆失敗都會印到 stderr。全部通過時結束狀態是 0；有失敗或報告寫不出來時是 1；沒有東西可執行時是 2，
+也就是路徑不存在、設定檔無法載入，或沒有動作具有該標籤。
 
 反推 OpenAPI 文件
 ----------------------

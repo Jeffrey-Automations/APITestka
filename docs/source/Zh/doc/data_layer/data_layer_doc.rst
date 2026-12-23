@@ -33,7 +33,9 @@ Thread-safe 全域單例 ``variable_store``。
    render_template({"url": "{{base}}/v1"})
    # -> {'url': 'https://api.invalid/v1'}
 
-加 ``strict=True`` 可在 placeholder 找不到對應值時拋例外。
+加 ``strict=True`` 可在 placeholder 找不到對應值時拋例外。action 檔裡的請求命令會自己填入 placeholder,
+缺少變數時一律失敗;``AT_render_template`` 預設也是如此,除非指定 ``"strict": false``(見執行器一章的
+「動作上的選項」)。
 
 串接 request
 -------------
@@ -77,6 +79,9 @@ action 可以靠切 profile 對應 dev / staging / prod。
    from je_api_testka import load_env_profile
 
    load_env_profile("envs/dev.json")
+
+值寫成 ``{"$env": "API_TOKEN"}`` 時會從該環境變數讀取,所以設定檔可以提交而不含密鑰。環境變數沒有設定時是錯誤;
+回傳的 profile 會遮蔽這些值。
 
 Executor 命令
 -------------

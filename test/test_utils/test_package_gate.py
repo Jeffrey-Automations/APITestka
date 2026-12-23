@@ -10,7 +10,7 @@ from je_action_core import package_manager as core_package_manager
 from je_api_testka.utils.exception.exceptions import APITesterExecuteException
 from je_api_testka.utils.executor.action_executor import executor
 from je_api_testka.utils.package_manager import package_manager_class
-from je_api_testka.utils.package_manager.package_manager_class import PackageManager
+from je_api_testka.utils.package_manager.package_manager_class import ALLOWED_PACKAGES_VARIABLE, PackageManager
 
 
 def _manager() -> PackageManager:
@@ -27,12 +27,31 @@ def shared_gate():
     manager.allow_arbitrary_packages, manager.allowed_packages = saved[0], set(saved[1])
 
 
-def test_unconfigured_gate_still_loads_but_warns():
+def test_the_gate_starts_closed_and_says_how_to_open_it():
     manager = _manager()
-    with pytest.warns(DeprecationWarning, match="not on the allowlist"):
-        # None, so the AT_add_package_to_executor record stays None (je_action_core U-20261001-03)
-        assert manager.add_package_to_executor("json") is None
+    with patch.object(core_package_manager, "import_module") as importer:
+        with pytest.raises(APITesterExecuteException, match="not allowed") as refusal:
+            manager.add_package_to_executor("json")
+        importer.assert_not_called()
+    assert "--allow-package" in str(refusal.value)
+    assert ALLOWED_PACKAGES_VARIABLE in str(refusal.value)
+    assert manager.executor.event_dict == {}
+
+
+def test_the_environment_lists_allowed_packages(monkeypatch):
+    monkeypatch.setenv(ALLOWED_PACKAGES_VARIABLE, " json , my_helpers,,")
+    manager = _manager()
+    assert manager.allowed_packages == {"json", "my_helpers"}
+    # None, so the AT_add_package_to_executor record stays None (je_action_core U-20261001-03)
+    assert manager.add_package_to_executor("json") is None
     assert "json_dumps" in manager.executor.event_dict
+    with pytest.raises(APITesterExecuteException):
+        manager.add_package_to_executor("os")
+
+
+def test_an_empty_environment_variable_allows_nothing(monkeypatch):
+    monkeypatch.setenv(ALLOWED_PACKAGES_VARIABLE, "")
+    assert _manager().allowed_packages == set()
 
 
 def test_closed_gate_refuses_before_importing():

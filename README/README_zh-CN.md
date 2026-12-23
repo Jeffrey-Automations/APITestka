@@ -132,13 +132,13 @@ apitestka run smoke.json
 - **Executor** — `AT_*` 命名的命令对应到 Python 函数。JSON action list 驱动它,
   所有新功能都在这里注册,`apitestka run` 即可使用。
 - **包闸门** — `AT_add_package_to_executor` 会导入 Python 包,并把它的成员注册成命令,
-  所以只要 action 文件或 socket 客户端写得出 `os`、`subprocess`,就能执行任何东西。
-  `executor.allow_packages("name", …)` 列出可以加载的包(含子模块),
-  `executor.set_allow_arbitrary_packages(False)` 会在导入前拒绝其他包;这两个都不是
-  action 命令,所以 action 文件不能自己打开闸门。宿主程序设置闸门之前,任何包仍会加载,
-  但会发出 `DeprecationWarning`:之后的版本会默认拒绝清单以外的包。
-- **VariableStore** — thread-safe 的 key/value 存储。`{{var}}` placeholder
-  在 payload、URL、header、template 中均可解析。配 `AT_extract_and_store` 串接 request。
+  所以只要 action 文件或 socket 客户端写得出 `os`、`subprocess`,就能执行任何东西。闸门默认关闭:
+  只有执行者允许的包(含子模块)可以加载。允许的方式是 Python 里的
+  `executor.allow_packages("name", …)`、`apitestka run --allow-package name`,其他启动方式则用环境变量
+  `APITESTKA_ALLOWED_PACKAGES=name,other`。这些都不是 action 命令,所以 action 文件不能自己打开闸门;
+  `executor.set_allow_arbitrary_packages(True)` 会放行所有包。
+- **VariableStore** — thread-safe 的 key/value 存储。Action 文件的请求、auth 与断言 action 里的 `{{var}}`
+  会从这里填入,`extract` 则把响应的值存进来。在 Python 里请调用 `render_template(...)`。
 - **Optional dependencies** — 重型功能(WebSocket、JSON Schema、JWT、MCP)走 extras,
   未安装时调用会抛出友好提示。
 
@@ -206,6 +206,48 @@ for row in iter_csv_rows("data/users.csv"):
 Executor 命令:`AT_set_variable`、`AT_get_variable`、`AT_clear_variables`、
 `AT_extract_and_store`、`AT_render_template`、`AT_fake_uuid`、`AT_fake_email`、
 `AT_fake_word`、`AT_load_env_profile`。
+
+环境配置文件的值写成 `{"$env": "API_TOKEN"}` 时会从该环境变量读取,所以配置文件可以提交而不含密钥。
+
+### Action 文件:变量、串接、重试与数据行
+
+```json
+{
+  "api_testka": [
+    ["AT_test_api_method", {
+      "http_method": "post", "test_url": "{{base}}/login",
+      "json": {"user": "{{user}}", "password": "{{password}}"},
+      "extract": {"token": "json.access_token"},
+      "retry": 3
+    }],
+    ["AT_for_each_row", {"data_file": "items.csv", "actions": [
+      ["AT_test_api_method", {
+        "http_method": "get", "test_url": "{{base}}/items/{{id}}",
+        "headers": {"Authorization": "Bearer {{token}}"},
+        "result_check_dict": {"status_code": 200, "json.name": "{{name}}"},
+        "tags": ["smoke"]
+      }]
+    ]}]
+  ]
+}
+```
+
+```bash
+apitestka run tests.json --env envs/dev.json --var user=ann --parallel 4 --report junit:junit.xml
+```
+
+| Action 上的选项 | 意义 |
+|---|---|
+| `{{name}}` | 在请求、auth、断言与 webhook 命令里用变量存储区的值填入。`{{user.id}}` 与 `{{items[0]}}` 可以深入变量内部。整个字符串只有一个 placeholder 时保留变量的类型。 |
+| `extract` | 从响应取值存成变量,路径写法和 `result_check_dict` 相同。非请求命令用 `result` 代表整个返回值。 |
+| `retry` | 尝试次数,或 `max_attempts`、`initial_delay_seconds`、`backoff_factor`、`max_delay_seconds`、`jitter`。只计入最后一次的结果。 |
+| `render_variables` | `false` 会原样发送 placeholder;`true` 让你自己的命令也填入变量。 |
+| `id`、`depends_on`、`tags` | 排序与挑选。 |
+
+变量未定义时该 action 会失败:请求不会发送,报告里看得到这笔失败,运行以状态 1 结束。请求或 `extract` 失败时,
+原本要设置的变量会被移除,之后的 action 不会用到旧值。模拟服务器与模板命令的 placeholder 保持原样。
+
+`AT_for_each_row` 会对 CSV、TSV、JSON 文件(`data_file`)或内嵌 `rows` 列表的每一行执行一次 actions,列就是变量。
 
 ### 断言、Diff 与 SLA
 
@@ -440,6 +482,10 @@ JSON action:`AT_write_load_test` 写出 LoadDensity 文件;`AT_run_load_test` �
 
 ```bash
 apitestka run actions.json              # 也可指定目录
+apitestka run tests/ --env envs/dev.json --var user=ann           # 先加载配置文件的变量,再逐一覆盖
+apitestka run tests/ --tag smoke --parallel 8                     # 挑选 action,连同它们的依赖项
+apitestka run tests/ --report junit:junit.xml --report html:run   # html、json、xml、junit、markdown 或 allure
+apitestka run tests/ --allow-package my_helpers                   # 见核心概念的包闸门
 apitestka create my_project
 apitestka mock --port 9000
 apitestka import openapi.json out.json --format openapi
@@ -457,7 +503,7 @@ apitestka trend check                                                           
 apitestka spec check openapi.json --run tests/ --min-coverage 0.8               # 见测试即规格回路
 ```
 
-`python -m je_api_testka -e/-d/--execute_str` 与 `apitestka run` 在有动作抛出异常、或有请求被记录为失败时，会以状态 1 结束；其余动作仍会先执行完。由 [TestPioneer](https://github.com/Jeffrey-Automations/TestPioneer) 启动时（它会设置 `TEST_PIONEER_ARTIFACT_DIR`），以相对名称要求的报告（HTML、JSON、XML、JUnit、Markdown、Allure、badge）会写到该目录底下，因此流程不必再为它写 `artifacts:`。
+`python -m je_api_testka -e/-d/--execute_str` 与 `apitestka run` 在有动作抛出异常、或有请求被记录为失败时，会以状态 1 结束；其余动作仍会先执行完。`apitestka run` 还会把每笔失败列在 stderr；路径、配置文件或标签导致没有东西可运行时，以状态 2 结束。使用 `--parallel` 时，请求会等待它 `depends_on` 的动作，以及用 `extract` 设置它所用变量的请求；请求以外的命令会在原本的位置单独运行。由 [TestPioneer](https://github.com/Jeffrey-Automations/TestPioneer) 启动时（它会设置 `TEST_PIONEER_ARTIFACT_DIR`），以相对名称要求的报告（HTML、JSON、XML、JUnit、Markdown、Allure、badge）会写到该目录底下，因此流程不必再为它写 `artifacts:`。
 
 ### 安全检测
 

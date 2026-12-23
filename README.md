@@ -149,15 +149,15 @@ apitestka run smoke.json
   drive it. New features register themselves here so `apitestka run` can use them
   without writing Python.
 - **Package gate** — `AT_add_package_to_executor` imports a Python package and registers its
-  members as commands, so an action file or socket client that can name `os` or `subprocess` can
-  run anything. `executor.allow_packages("name", …)` lists the packages it may load (submodules
-  included) and `executor.set_allow_arbitrary_packages(False)` refuses the rest before importing
-  them; neither is an action command, so an action file cannot open its own gate. Until the host
-  configures the gate, any package still loads but raises a `DeprecationWarning`: a future
-  release will refuse unlisted packages by default.
-- **VariableStore** — a thread-safe key/value store. `{{var}}` placeholders inside
-  payloads, URLs, headers, and templates resolve against it. Combine with
-  `AT_extract_and_store` to chain requests.
+  members as commands, so an action file or socket client that can name `os` or `subprocess` could
+  run anything. The gate is closed: only packages the person running it allows can load (submodules
+  included). Allow them with `executor.allow_packages("name", …)` in Python,
+  `apitestka run --allow-package name`, or `APITESTKA_ALLOWED_PACKAGES=name,other` for every other
+  way to start. None of these is an action command, so an action file cannot open its own gate;
+  `executor.set_allow_arbitrary_packages(True)` lets every package through.
+- **VariableStore** — thread-safe key/value store. `{{var}}` placeholders in the request, auth and
+  assertion actions of an action file are filled from it, and `extract` fills it from a response. From
+  Python, call `render_template(...)`.
 - **Optional dependencies** — heavyweight features (WebSockets, JSON Schema, JWT, MCP)
   live behind extras and raise a friendly error if you call them without installing.
 
@@ -226,6 +226,51 @@ for row in iter_csv_rows("data/users.csv"):
 Executor commands: `AT_set_variable`, `AT_get_variable`, `AT_clear_variables`,
 `AT_extract_and_store`, `AT_render_template`, `AT_fake_uuid`, `AT_fake_email`,
 `AT_fake_word`, `AT_load_env_profile`.
+
+A profile value written as `{"$env": "API_TOKEN"}` is read from that environment variable, so a profile can be
+committed without its secrets.
+
+### Action files: variables, chaining, retries and data rows
+
+```json
+{
+  "api_testka": [
+    ["AT_test_api_method", {
+      "http_method": "post", "test_url": "{{base}}/login",
+      "json": {"user": "{{user}}", "password": "{{password}}"},
+      "extract": {"token": "json.access_token"},
+      "retry": 3
+    }],
+    ["AT_for_each_row", {"data_file": "items.csv", "actions": [
+      ["AT_test_api_method", {
+        "http_method": "get", "test_url": "{{base}}/items/{{id}}",
+        "headers": {"Authorization": "Bearer {{token}}"},
+        "result_check_dict": {"status_code": 200, "json.name": "{{name}}"},
+        "tags": ["smoke"]
+      }]
+    ]}]
+  ]
+}
+```
+
+```bash
+apitestka run tests.json --env envs/dev.json --var user=ann --parallel 4 --report junit:junit.xml
+```
+
+| Option on an action | Meaning |
+|---|---|
+| `{{name}}` | Filled from the variable store in request, auth, assertion and webhook commands. `{{user.id}}` and `{{items[0]}}` reach into a variable. A string that is only one placeholder keeps the variable's type. |
+| `extract` | Variables to set from the response, by the same paths as `result_check_dict`. `result` is the whole return value of a command that is not a request. |
+| `retry` | A number of attempts, or `max_attempts`, `initial_delay_seconds`, `backoff_factor`, `max_delay_seconds` and `jitter`. Only the last attempt is counted. |
+| `render_variables` | `false` sends placeholders as they are; `true` fills them for a command of your own. |
+| `id`, `depends_on`, `tags` | Order and selection. |
+
+An undefined variable fails the action: nothing is sent, the failure is in the reports, and the run ends with status 1.
+When a request or its `extract` fails, the variables it was to set are removed, so no later action uses an old value.
+Mock and template commands keep their placeholders.
+
+`AT_for_each_row` runs its actions once per row of a CSV, TSV or JSON file (`data_file`) or of an inline `rows` list,
+with the columns as variables.
 
 ### Assertions, Diffs and SLAs
 
@@ -464,6 +509,10 @@ action when a threshold is broken.
 
 ```bash
 apitestka run actions.json              # or directory
+apitestka run tests/ --env envs/dev.json --var user=ann           # variables from a profile, then one by one
+apitestka run tests/ --tag smoke --parallel 8                     # a selection, and what it depends on
+apitestka run tests/ --report junit:junit.xml --report html:run   # html, json, xml, junit, markdown or allure
+apitestka run tests/ --allow-package my_helpers                   # see Package gate under Core Concepts
 apitestka create my_project
 apitestka mock --port 9000
 apitestka import openapi.json out.json --format openapi
@@ -481,7 +530,7 @@ apitestka trend check                                                           
 apitestka spec check openapi.json --run tests/ --min-coverage 0.8               # see Test-as-Spec Loop
 ```
 
-`python -m je_api_testka -e/-d/--execute_str` and `apitestka run` exit with status 1 when an action raised or a request was recorded as failed; the remaining actions still run first. Under [TestPioneer](https://github.com/Jeffrey-Automations/TestPioneer), which sets `TEST_PIONEER_ARTIFACT_DIR`, a report asked for under a relative name (HTML, JSON, XML, JUnit, Markdown, Allure, badge) is written below that directory, so the workflow needs no `artifacts:` entry for it.
+`python -m je_api_testka -e/-d/--execute_str` and `apitestka run` exit with status 1 when an action raised or a request was recorded as failed; the remaining actions still run first. `apitestka run` also lists each failure on stderr, and exits with 2 when the path, a profile or the tag leaves nothing to run. With `--parallel`, a request waits for what it `depends_on` and for the `extract` that sets a variable it uses; commands other than requests run alone, in their place. Under [TestPioneer](https://github.com/Jeffrey-Automations/TestPioneer), which sets `TEST_PIONEER_ARTIFACT_DIR`, a report asked for under a relative name (HTML, JSON, XML, JUnit, Markdown, Allure, badge) is written below that directory, so the workflow needs no `artifacts:` entry for it.
 
 ### pytest Plugin
 

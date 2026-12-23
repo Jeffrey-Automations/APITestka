@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261223-03 | 2026-12-23 | Action files: variables, extract, retry, data rows, run options; the package gate starts closed (#15) | #done #feature #security #executor #cli #X-12 | [2026-12](2026-12.md) |
 | U-20261223-02 | 2026-12-23 | docutils 0.23.1 in the publish lock; locks regenerate with one command | #deps #security #ci | [2026-12](2026-12.md) |
 | U-20261223-01 | 2026-12-23 | Expected error statuses, check operators, and four request fixes | #bugfix #security #assertions #httpx | [2026-12](2026-12.md) |
 | U-20261102-01 | 2026-11-02 | Require Python 3.11; stop supporting 3.10 | #migration #deps #ci | [2026-11](2026-11.md) |
@@ -130,7 +131,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | File | Period | Entries |
 |---|---|---:|
-| [2026-12.md](2026-12.md) | 2026-12 | 2 |
+| [2026-12.md](2026-12.md) | 2026-12 | 3 |
 | [2026-11.md](2026-11.md) | 2026-11 | 2 |
 | [2026-10.md](2026-10.md) | 2026-10 | 40 |
 | [2026-09.md](2026-09.md) | 2026-09 | 23 |

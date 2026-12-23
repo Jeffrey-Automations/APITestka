@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 from threading import Lock
 from types import TracebackType
-from typing import Any
+from typing import Any, List, Tuple
 
 from je_action_core import ExecutionReporter
 
@@ -14,11 +14,13 @@ from je_api_testka.utils.executor.action_executor import execute_action, execute
 from je_api_testka.utils.file_process.get_dir_file_list import get_dir_files_as_list
 from je_api_testka.utils.json.json_file.json_file import read_action_json
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
-from je_api_testka.utils.test_record.test_record_class import test_record_instance
+from je_api_testka.utils.logging.redaction import describe_action, scrub
+from je_api_testka.utils.test_record.test_record_class import RECORDED_ATTRIBUTE, test_record_instance
 
 EXIT_OK: int = 0
 EXIT_FAILED: int = 1
 EXIT_USAGE: int = 2
+_SHOWN_ERROR_LENGTH: int = 500
 
 
 class _CountingReporter(ExecutionReporter):
@@ -27,7 +29,7 @@ class _CountingReporter(ExecutionReporter):
     def __init__(self, delegate: ExecutionReporter) -> None:
         self._delegate = delegate
         self._lock = Lock()
-        self.raised = 0
+        self.raised: List[Tuple[Any, Exception]] = []
 
     def on_start(self, action_list: Any) -> None:
         self._delegate.on_start(action_list)
@@ -41,7 +43,7 @@ class _CountingReporter(ExecutionReporter):
     def on_failure(self, action: Any, error: Exception) -> None:
         # AT_run_actions_parallel runs actions on several threads.
         with self._lock:
-            self.raised += 1
+            self.raised.append((action, error))
         self._delegate.on_failure(action, error)
 
     def on_empty(self, action_list: Any) -> None:
@@ -57,7 +59,8 @@ class FailureCount:
 
     The executor records a failed action and goes on, and a request that fails is kept in the
     test record without raising, so a run that failed returns like one that passed. ``failed``
-    adds the two up: the actions that raised, and the requests added to the failure record.
+    adds the two up: the actions that raised, and the requests added to the failure record. A
+    failure that did both (it is marked, see ``RECORDED_ATTRIBUTE``) counts once.
     """
 
     def __init__(self) -> None:
@@ -77,10 +80,29 @@ class FailureCount:
         executor.settings = self._settings
 
     @property
+    def _recorded(self) -> List[list]:
+        return test_record_instance.error_record_list[self._recorded_before:]
+
+    @property
     def failed(self) -> int:
         """How many actions raised or requests were recorded as failed since the block was entered."""
-        recorded = len(test_record_instance.error_record_list) - self._recorded_before
-        return self._reporter.raised + max(recorded, 0)
+        both = sum(1 for _action, error in self._reporter.raised if getattr(error, RECORDED_ATTRIBUTE, False))
+        return len(self._reporter.raised) + max(len(self._recorded) - both, 0)
+
+    def descriptions(self) -> List[str]:
+        """One line per failure, with the credentials in URLs and error texts masked."""
+        marked = {repr(error) for _action, error in self._reporter.raised if getattr(error, RECORDED_ATTRIBUTE, False)}
+        lines = [f"{describe_action(action)}: {_shown(repr(error))}" for action, error in self._reporter.raised]
+        for request, error in self._recorded:
+            if error not in marked:
+                target = scrub(request.get("test_url") or request.get("url") or "")
+                lines.append(f"{str(request.get('http_method') or '').upper()} {target}: {_shown(error)}".strip())
+        return lines
+
+
+def _shown(error: str) -> str:
+    text = scrub(error)
+    return text if len(text) <= _SHOWN_ERROR_LENGTH else f"{text[:_SHOWN_ERROR_LENGTH]}..."
 
 
 def run_action_path(target: Path) -> int:

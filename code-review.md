@@ -113,11 +113,11 @@
 
 ## 覆核（2026-12-23）
 
-範圍：只看 CR-01、CR-02、CR-03、CR-05 的修正。每一則都先用本機伺服器重現，修正後有對應的回歸測試。
+範圍：只看 CR-01 到 CR-05 的修正。每一則都先用本機伺服器重現，修正後有對應的回歸測試。
 
 - CR-01 已關閉。日誌只留命令、方法、URL、選項名稱與錯誤，URL 與錯誤文字裡的憑證由 `utils/logging/redaction.py` 遮罩；執行器改用 `utils/executor/action_reporter.py`。測試：`test/test_utils/test_redaction.py`。
 - CR-02 已關閉。`timeout` 交給 `AsyncClient`，`asyncio.wait_for` 只當整次請求的上限。測試：`test/test_connection/test_client_options.py`。
 - CR-03 已關閉。SOAP 在同一層合併標頭，不再遞迴；原本遞迴時遺失的 `result_check_dict` 也一併生效。測試：`test/test_requests/test_expected_outcomes.py`。
 - CR-05 已關閉。非同步入口接受 `verify`，GUI 的 TLS 與重新導向開關都會傳到兩種 httpx 後端。測試：`test/test_gui/test_request_model.py`。
-- CR-04 仍開放，由 `progress.md` #15 處理。
+- CR-04 已關閉。套件閘門預設拒絕清單以外的套件，由執行者以 `--allow-package` 或 `APITESTKA_ALLOWED_PACKAGES` 放行。測試：`test/test_utils/test_package_gate.py`。
 - 新發現並已修正：預期 4xx／5xx 的斷言永遠失敗；httpx 不接受 `ConnectionOptions` 的 `cert` 與 `proxies`；JSON 內容只在狀態碼 200 時解析。

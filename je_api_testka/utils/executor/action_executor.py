@@ -1,3 +1,4 @@
+from dataclasses import replace
 from typing import Any, List, Optional
 
 from je_action_core import (
@@ -31,6 +32,7 @@ from je_api_testka.integrations.har_import import convert_har
 from je_api_testka.integrations.load_density_commands import run_load_test_from, write_load_test
 from je_api_testka.integrations.notify import notify_via_webhook
 from je_api_testka.requests_wrapper.request_method import test_api_method_requests
+from je_api_testka.runner.data_driven import run_for_each_row
 from je_api_testka.runner.dependency_runner import order_actions
 from je_api_testka.runner.metadata import strip_runner_metadata
 from je_api_testka.runner.parallel_runner import run_actions_parallel
@@ -62,6 +64,7 @@ from je_api_testka.utils.exception.exception_tags import (
 )
 from je_api_testka.utils.exception.exceptions import APIAddCommandException, APITesterExecuteException
 from je_api_testka.utils.executor.action_reporter import ActionLogReporter
+from je_api_testka.utils.executor.action_step import ActionStep, read_step, rendered_arguments, run_step
 from je_api_testka.utils.generate_report.allure_report import generate_allure_report
 from je_api_testka.utils.generate_report.badge import generate_badge
 from je_api_testka.utils.generate_report.html_report_generate import generate_html, generate_html_report
@@ -114,6 +117,11 @@ def _detect_latency_anomalies(db_path: str = DEFAULT_TREND_DB, policy: Optional[
     return [verdict.to_dict() for verdict in detect_latency_anomalies(db_path, policy)]
 
 
+def _render_template(payload: Any, strict: bool = True) -> Any:
+    """:func:`render_template` for action files, where a missing variable fails the action unless told otherwise."""
+    return render_template(payload, strict=strict)
+
+
 # The action list key and the error texts; the dispatch itself is je_action_core's (workspace L-6).
 ACTION_LIST_KEY: str = "api_testka"
 _SETTINGS = ExecutorSettings(
@@ -122,8 +130,6 @@ _SETTINGS = ExecutorSettings(
     parser=LegacyActionParser(error=APITesterExecuteException, message=executor_data_error),
     reporter=ActionLogReporter(),
     read_json=read_action_json,
-    # Runner metadata (id, depends_on, tags) orders and filters actions; the command never sees it.
-    prepare=strip_runner_metadata,
 )
 
 
@@ -136,7 +142,7 @@ class Executor(ActionExecutor):
     """The ``AT_*`` commands over je_action_core's executor: ``[name]``, ``[name, {kwargs}]``, ``[name, [args]]``."""
 
     def __init__(self) -> None:
-        super().__init__(_SETTINGS, _registry())
+        super().__init__(replace(_SETTINGS, prepare=self._prepare), _registry())
         # 初始化 Executor，建立事件字典
         # Initialize Executor and build event dictionary
         self.event_dict = {
@@ -165,7 +171,7 @@ class Executor(ActionExecutor):
             "AT_get_variable": variable_store.get,
             "AT_clear_variables": variable_store.clear,
             "AT_extract_and_store": extract_and_store,
-            "AT_render_template": render_template,
+            "AT_render_template": _render_template,
             # 假資料 / Fake data
             "AT_fake_uuid": fake_uuid,
             "AT_fake_email": fake_email,
@@ -253,10 +259,29 @@ class Executor(ActionExecutor):
             "AT_run_actions_parallel": run_actions_parallel,
             "AT_filter_actions_by_tag": filter_actions_by_tag,
             "AT_order_actions": order_actions,
+            "AT_for_each_row": run_for_each_row,
             # JUnit / Allure reports
             "AT_generate_junit_report": generate_junit_report,
             "AT_generate_allure_report": generate_allure_report,
         }
+
+    def _step(self, action: Any) -> ActionStep:
+        """The action's options and arguments, without the runner metadata (id, depends_on, tags)."""
+        return read_step(strip_runner_metadata(action), self.registry.resolve(action[0]))
+
+    def _prepare(self, action: Any) -> Any:
+        """What the command gets: no metadata, no step options, variables filled in."""
+        step = self._step(action)
+        if step.arguments is None:
+            return action
+        return [step.name, rendered_arguments(step), *action[2:]]
+
+    def attempt(self, action: Any) -> Any:
+        """Run one action with its ``retry`` and ``extract`` options (see :mod:`action_step`)."""
+        step = self._step(action)
+        if not step.needs_care:
+            return super().attempt(action)
+        return run_step(step, lambda: super(Executor, self).attempt(action))
 
     @staticmethod
     def set_allow_arbitrary_packages(enabled: bool) -> None:
@@ -264,8 +289,7 @@ class Executor(ActionExecutor):
         允許或拒絕載入允許清單以外的套件（``AT_add_package_to_executor``）
         Allow (True) or refuse (False) ``AT_add_package_to_executor`` and
         ``AT_add_package_to_callback_executor`` for packages outside the allowlist. Python only,
-        never an action command, so an action file cannot open its own gate. Until it is called,
-        any package loads with a ``DeprecationWarning``.
+        never an action command, so an action file cannot open its own gate. Refused by default.
         """
         package_manager.set_allow_arbitrary_packages(enabled)
 

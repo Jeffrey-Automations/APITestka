@@ -20,7 +20,7 @@ EXPECTED_NEW_COMMANDS = (
     "AT_set_variable", "AT_get_variable", "AT_clear_variables",
     "AT_extract_and_store", "AT_render_template",
     "AT_fake_uuid", "AT_fake_email", "AT_fake_word",
-    "AT_load_env_profile",
+    "AT_load_env_profile", "AT_for_each_row",
     # Diff / SLA
     "AT_diff_payloads", "AT_diff_openapi_specs", "AT_assert_sla",
     # Cassette

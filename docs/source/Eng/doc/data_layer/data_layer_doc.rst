@@ -33,7 +33,9 @@ Templating
    render_template({"url": "{{base}}/v1"})
    # -> {'url': 'https://api.invalid/v1'}
 
-Pass ``strict=True`` to raise when a placeholder has no matching variable.
+Pass ``strict=True`` to raise when a placeholder has no matching variable. In an action file the request
+commands fill their placeholders themselves and always fail on a missing variable, and ``AT_render_template``
+is strict unless ``"strict": false`` is given (see Options On An Action in the executor chapter).
 
 Chaining requests
 -----------------
@@ -79,6 +81,9 @@ swapping profiles.
    from je_api_testka import load_env_profile
 
    load_env_profile("envs/dev.json")
+
+A value written as ``{"$env": "API_TOKEN"}`` is read from that environment variable, so a profile can be
+committed without its secrets. An unset variable is an error, and such values are masked in the returned profile.
 
 Executor commands
 -----------------

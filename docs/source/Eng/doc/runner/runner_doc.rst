@@ -47,3 +47,19 @@ keys; cycles raise an exception.
        ["AT_login",  {"id": "login"}],
        ["AT_query",  {"id": "query", "depends_on": ["login"]}],
    ])
+
+Data rows
+---------
+
+``AT_for_each_row`` runs a list of actions once per row of a ``.csv``, ``.tsv`` or ``.json`` file, or of an inline
+``rows`` list. The columns are variables while the actions of that row run, and hide shared variables of the same
+name. Values from CSV are text. A failing row does not stop the next one; no rows at all is an error.
+
+.. code-block:: json
+
+   ["AT_for_each_row", {"data_file": "users.csv", "actions": [
+     ["AT_test_api_method", {"http_method": "get", "test_url": "{{base}}/users/{{id}}",
+                             "result_check_dict": {"json.name": "{{name}}"}}]
+   ]}]
+
+In Python the same is ``run_for_each_row(actions, data_file="users.csv")`` from ``je_api_testka.runner``.

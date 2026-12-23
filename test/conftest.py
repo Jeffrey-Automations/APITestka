@@ -32,6 +32,7 @@ def _build_mock_app() -> Flask:
         return jsonify({
             "args": request.args.to_dict(flat=True),
             "form": request.form.to_dict(flat=True),
+            "json": request.get_json(silent=True),
             "headers": dict(request.headers),
             "url": request.url,
             "method": request.method,

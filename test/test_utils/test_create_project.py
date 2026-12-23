@@ -23,3 +23,11 @@ def test_create_project_dir(tmp_path):
     assert os.path.exists(os.path.join(executor_dir, "executor_one_file.py"))
     assert os.path.exists(os.path.join(executor_dir, "executor_folder.py"))
     assert os.path.exists(os.path.join(executor_dir, "executor_bad_file.py"))
+
+
+def test_the_package_loading_example_opens_the_gate_itself(tmp_path):
+    """bad_keyword_1.json loads os, which the package gate refuses unless the Python host allows it."""
+    create_project_dir(project_path=str(tmp_path), parent_name="TestProject")
+    script = (tmp_path / "TestProject" / "executor" / "executor_bad_file.py").read_text(encoding="utf-8")
+    assert 'executor.allow_packages("os")' in script
+    compile(script, "executor_bad_file.py", "exec")

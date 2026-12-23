@@ -5,6 +5,8 @@ from typing import Iterator, List, Optional
 
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
 
+#: Set on an exception whose failure is already in the test record, so a run does not count it twice.
+RECORDED_ATTRIBUTE: str = "apitestka_recorded"
 # Failures of the step that is running, while something (a retry) still decides whether they count.
 _held_failures: ContextVar[Optional[List[list]]] = ContextVar("apitestka_held_failures", default=None)
 

@@ -7,6 +7,7 @@ import pytest
 
 from je_api_testka.data.env_profile import load_env_profile
 from je_api_testka.data.variable_store import VariableStore
+from je_api_testka.utils.exception.exceptions import APITesterException
 
 
 def test_load_env_profile_writes_into_store(tmp_path):
@@ -24,3 +25,23 @@ def test_load_env_profile_rejects_non_object(tmp_path):
     target.write_text(json.dumps([1, 2]), encoding="utf-8")
     with pytest.raises(TypeError):
         load_env_profile(str(target), store=VariableStore())
+
+
+def test_a_value_from_the_environment_is_masked_in_the_result(tmp_path, monkeypatch):
+    monkeypatch.setenv("APITESTKA_TEST_TOKEN", "private")
+    target = tmp_path / "dev.json"
+    target.write_text(json.dumps({"token": {"$env": "APITESTKA_TEST_TOKEN"}, "limits": {"n": 1}}), encoding="utf-8")
+    store = VariableStore()
+    profile = load_env_profile(str(target), store=store)
+    assert store.snapshot() == {"token": "private", "limits": {"n": 1}}
+    assert "private" not in repr(profile)
+
+
+def test_an_unset_environment_variable_sets_nothing(tmp_path, monkeypatch):
+    monkeypatch.delenv("APITESTKA_TEST_TOKEN", raising=False)
+    target = tmp_path / "dev.json"
+    target.write_text(json.dumps({"a": 1, "token": {"$env": "APITESTKA_TEST_TOKEN"}}), encoding="utf-8")
+    store = VariableStore()
+    with pytest.raises(APITesterException, match="APITESTKA_TEST_TOKEN"):
+        load_env_profile(str(target), store=store)
+    assert store.snapshot() == {}

@@ -20,7 +20,7 @@ CLI, a TCP socket server, an MCP server, a pytest plugin and an optional PySide6
 | `je_api_testka/__main__.py` | Legacy flag CLI (`python -m je_api_testka`) |
 | `je_api_testka/requests_wrapper/`, `httpx_wrapper/` | HTTP backends: `test_api_method_requests`, `test_api_method_httpx`, `test_api_method_httpx_async`, `delegate_async_httpx` |
 | `je_api_testka/websocket_wrapper/`, `sse_wrapper/`, `graphql_wrapper/` | Extra protocol backends that need optional dependencies |
-| `je_api_testka/utils/executor/action_executor.py` | `Executor` (je_action_core's `ActionExecutor` with APITestka's settings): `event_dict` (the `AT_*` command map), `execute_action`, `execute_files`, `add_command_to_executor` |
+| `je_api_testka/utils/executor/action_executor.py` | `Executor` (je_action_core's `ActionExecutor` with APITestka's settings): `event_dict` (the `AT_*` command map), step options and variable filling (`action_step.py`), `execute_action`, `execute_files`, `add_command_to_executor` |
 | `je_api_testka/utils/test_record/` | `test_record_instance`: legacy success/error records guarded by an `RLock`; optional core `RunContext`, legacy adapter and context-local HTTP outcome capture; `response_outcome.py` judges and records a response the same way for every HTTP wrapper |
 | `je_api_testka/utils/assert_result/` | `check_result` with its paths (`response_path.py`) and `$` operators (`matchers.py`), JSON Schema and JSONPath checks, snapshots |
 | `je_api_testka/utils/generate_report/` | HTML, JSON, XML, JUnit, Allure and Markdown reports; badge, run diff, trend store; per-endpoint latency history and anomaly detection (`latency_trends.py`, same SQLite file) and the HTML trend report (`trend_report.py`) |
@@ -35,7 +35,7 @@ CLI, a TCP socket server, an MCP server, a pytest plugin and an optional PySide6
 | `je_api_testka/diff/`, `spec/` | Response and contract diff, SLA checks; schema inference, records → OpenAPI (`records_to_openapi`; `openapi_export` reads saved JSON reports and writes the spec), OpenAPI changelog, path-template matching (`path_templates`), deterministic examples (`examples`), test-as-spec loop (`spec_loop`: drift, coverage, missing tests, inferred document) |
 | `je_api_testka/contract/` | Pact v2 consumer contracts from records (`pact.py`), matching rules (`matching.py`), provider verification (`verifier.py`), bidirectional check against an OpenAPI document (`openapi_compat.py`, `openapi_schema.py`), file-level steps for the executor and CLI (`commands.py`) |
 | `je_api_testka/security/` | Auth header helpers, CORS/SSRF/rate-limit probes, header scan, fuzzing, `pip-audit` wrapper |
-| `je_api_testka/runner/` | Parallel runner, tag filter, dependency ordering of actions |
+| `je_api_testka/runner/` | Parallel runner, tag filter, dependency ordering of actions, one run per data row (`data_driven.py`), selection and batching for `apitestka run` (`suite.py`) |
 | `je_api_testka/integrations/` | cURL and HAR import, webhook notify, GitHub PR comment; LoadDensity bridge (`load_density.py` converts requests to LoadDensity tasks, `load_density_runner.py` runs them out of process and judges the summary, `load_density_commands.py` for the executor and CLI) |
 | `je_api_testka/ai/` | Pluggable text-completion backend (no-op by default) used by test generation, failure classification and fake payloads; `AnthropicAIBackend` (`ai` extra) is the reference implementation; selection by `set_ai_backend` / `select_ai_backend` / `AT_select_ai_backend` or `APITESTKA_AI_BACKEND` on first use |
 | `je_api_testka/cli/` | Subcommand CLI (`apitestka`): import, REPL, scaffold, completion, terminal summary |
@@ -53,14 +53,15 @@ CLI, a TCP socket server, an MCP server, a pytest plugin and an optional PySide6
   `generate_{html,json,xml}_report`, `flask_mock_server_instance`, `start_apitestka_socket_server`,
   `callback_executor`, `create_project_dir`.
 - **Action format**: an action is `[name]`, `[name, {kwargs}]` or `[name, [args]]`. A file holds a
-  list of actions or `{"api_testka": [...]}`. The executor drops runner metadata (`id`, `depends_on`, `tags`) from the
-  kwargs before the call. Converters (OpenAPI/Postman/cURL/HAR import, AI test generation, scaffold,
+  list of actions or `{"api_testka": [...]}`. The executor drops runner metadata (`id`, `depends_on`, `tags`) and
+  the step options (`extract`, `retry`, `render_variables`) from the kwargs before the call, and fills `{{name}}` in the
+  commands of `RENDERED_COMMANDS`; an undefined variable fails the action. Converters (OpenAPI/Postman/cURL/HAR import, AI test generation, scaffold,
   the `apitestka_test_api` MCP tool) build request actions with
   `utils/executor/request_action.build_request_action` → `["AT_test_api_method", {...}]`.
 - **Legacy CLI**: `python -m je_api_testka` with `-e/--execute_file`, `-d/--execute_dir`,
   `-c/--create_project` and `--execute_str`. On `win32`/`cygwin`/`msys`, `--execute_str` is decoded
   with `json.loads` twice. Errors print `repr(error)` to stderr and exit with code 1.
-- **Subcommand CLI**: `apitestka` (`je_api_testka.cli.cli_main:main`) with `run`, `create`, `mock`,
+- **Subcommand CLI**: `apitestka` (`je_api_testka.cli.cli_main:main`) with `run` (`cli/run_cli.py`), `create`, `mock`,
   `import`, `repl`, `summary`, `scaffold`, `completion`, `mcp`, `openapi`, `contract record|verify|compare`,
   `generate-tests`, `load convert|run` (`cli/load_cli.py`), `trend record|check|report` (`cli/trend_cli.py`) and
   `spec check` (`cli/spec_cli.py`)
@@ -107,7 +108,7 @@ CLI, a TCP socket server, an MCP server, a pytest plugin and an optional PySide6
 
 ```
 JSON file / --execute_str → __main__ (Windows double json.loads) → execute_action()
-  → Executor._execute_event → event_dict["AT_*"] → test_api_method_requests | httpx | ws | sse | graphql
+  → Executor.attempt (retry, extract) → _prepare (fill variables) → event_dict["AT_*"] → test_api_method_requests | httpx | ws | sse | graphql
   → optional check_result(result_check_dict) → test_record_instance (test_record_list / error_record_list)
   → AT_generate_*_report → report file   (a failed action is stored as repr(error); the batch continues)
 ```
@@ -138,6 +139,9 @@ MCP host → apitestka-mcp → build_server → dispatch_tool(name, args) → AP
   3. For callback triggers, also add it to `CallbackFunctionExecutor.event_dict`
      (`utils/callback/callback_function_executor.py`).
   4. Export public names from `je_api_testka/__init__.py` and `__all__`, then add tests in `test/test_<area>/`.
+- **New option on an action**: add the key to `STEP_OPTION_KEYS` and handle it in `utils/executor/action_step.py`. A
+  command that should have its `{{name}}` placeholders filled goes into `RENDERED_COMMANDS` there, one that sends a
+  request into `REQUEST_COMMANDS`.
 - **New report format**: module in `utils/generate_report/` that reads `test_record_instance` →
   `AT_generate_*` command → export from `__init__.py` → tests.
 - **New protocol backend**: `<proto>_wrapper/` package that records into `test_record_instance`, with
@@ -189,11 +193,11 @@ MCP host → apitestka-mcp → build_server → dispatch_tool(name, args) → AP
   command registry, package manager and gate, callback executor, action-file reading and writing, file listing and
   the TCP action server. APITestka uses all of them, with these settings:
   - **executor**: document key `api_testka`, `executor_list_error` for every bad list, `LegacyActionParser` with
-    `executor_data_error`, plain record keys, `ActionLogReporter` (`utils/executor/action_reporter.py`), and `strip_runner_metadata` as
-    the action rewrite;
+    `executor_data_error`, plain record keys, `ActionLogReporter` (`utils/executor/action_reporter.py`), and `Executor._prepare` as
+    the action rewrite and `Executor.attempt` around each action (step options, `utils/executor/action_step.py`);
   - **registry**: functions only;
-  - **package manager**: `<package>_<member>` names, functions, builtins and classes, the gate on, all errors
-    logged;
+  - **package manager**: `<package>_<member>` names, functions, builtins and classes, the gate on and closed, all
+    errors logged;
   - **callback executor**: legacy checks, a failure returns `None`;
   - **socket server**: reads the 8192-byte prefix, answers every error.
 
@@ -212,7 +216,8 @@ MCP host → apitestka-mcp → build_server → dispatch_tool(name, args) → AP
 - `AT_add_package_to_executor` / `AT_add_package_to_callback_executor` pass the package gate in
   `utils/package_manager/package_manager_class.py` before importing: `executor.allow_packages(...)` and
   `executor.set_allow_arbitrary_packages(...)` are Python-only switches, never `AT_*` commands, so an action
-  file cannot open its own gate. Unconfigured (`None`), any package loads with a `DeprecationWarning`.
+  file cannot open its own gate. The gate starts closed; whoever starts the process allows packages with
+  `apitestka run --allow-package` or `APITESTKA_ALLOWED_PACKAGES`.
 - Log lines carry no payload: option names, never values, and `utils/logging/redaction.py` masks credentials in URLs and
   error texts. Use `describe_action`, `option_names` and `scrub` in new log statements.
 - Parse XML with `defusedxml`. Every `requests` call passes a `timeout=`. No `verify=False` without a

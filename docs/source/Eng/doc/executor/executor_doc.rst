@@ -107,18 +107,59 @@ Package Gate
 
 ``AT_add_package_to_executor`` and ``AT_add_package_to_callback_executor`` import a Python
 package and register its members as commands, so an action file (or a socket client) that can
-name ``os`` or ``subprocess`` can run anything. The host program decides which packages may load:
+name ``os`` or ``subprocess`` can run anything. The gate is closed: a package loads only when the
+person who runs the actions allows it, together with its submodules:
 
 .. code-block:: python
 
    from je_api_testka import executor
 
-   executor.allow_packages("my_helpers")          # these, and their submodules
-   executor.set_allow_arbitrary_packages(False)   # refuse everything else before importing it
+   executor.allow_packages("my_helpers")
 
-Neither switch is an action command, so an action file cannot open its own gate. A refused
-package is recorded as an ``APITesterExecuteException`` in the action's result.
-``set_allow_arbitrary_packages(True)`` loads any package without a warning.
+.. code-block:: bash
 
-Until the host calls either switch, any package still loads but raises a ``DeprecationWarning``;
-a future release will refuse packages outside the allowlist by default.
+   apitestka run tests/ --allow-package my_helpers
+   APITESTKA_ALLOWED_PACKAGES=my_helpers,other python -m je_api_testka -e tests.json
+
+The environment variable is read when the package is imported, and works for every way to start
+(``python -m je_api_testka``, the socket server, the MCP server). None of the three is an action command,
+so an action file cannot open its own gate. A refused package is not imported; the refusal is recorded as an
+``APITesterExecuteException`` in the action's result.
+``executor.set_allow_arbitrary_packages(True)`` lets every package through.
+
+Earlier releases loaded any package with a ``DeprecationWarning``. An action file that relies on
+that needs one of the settings above.
+
+Options On An Action
+--------------------
+
+These keys sit next to the command's own arguments and never reach the command:
+
+.. code-block:: json
+
+   ["AT_test_api_method", {
+     "http_method": "get", "test_url": "{{base}}/items/{{id}}",
+     "extract": {"name": "json.data.name", "etag": "headers.ETag"},
+     "retry": {"max_attempts": 5, "initial_delay_seconds": 1},
+     "id": "item", "depends_on": ["login"], "tags": ["smoke"]
+   }]
+
+``{{name}}``
+   Filled from the variable store in request, auth, assertion and webhook commands. ``{{user.id}}`` and
+   ``{{items[0]}}`` reach into a variable. A string that is only one placeholder keeps the variable's type,
+   so ``{"id": "{{id}}"}`` sends a number when ``id`` is one. An undefined variable, or one without a value inside
+   a longer text, fails the action before anything is sent.
+``render_variables``
+   ``false`` sends placeholders as they are written. ``true`` fills them for a command added with
+   ``add_command_to_executor``. Mock, template and nested-action commands keep theirs by default.
+``extract``
+   Variables to set from the result, by the paths ``result_check_dict`` takes. For a command that is not a
+   request, ``result`` is its whole return value. A path that is missing fails the action. When the action fails,
+   the variables it was to set are removed.
+``retry``
+   A number of attempts, or an object with ``max_attempts``, ``initial_delay_seconds``, ``backoff_factor``,
+   ``max_delay_seconds`` and ``jitter``. An action that raises, or whose request is recorded as failed, runs again;
+   only the last attempt counts. A mistake in the action itself is not repeated. The commands that run other
+   actions refuse ``retry``: put it on the inner actions.
+
+An option that a command declares as a parameter of its own stays an argument of that command.

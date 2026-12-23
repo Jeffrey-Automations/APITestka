@@ -107,18 +107,53 @@ JSON 關鍵字驅動測試
 
 ``AT_add_package_to_executor`` 與 ``AT_add_package_to_callback_executor`` 會匯入 Python 套件，
 並把它的成員註冊成命令，所以只要 action 檔（或 socket 用戶端）寫得出 ``os``、``subprocess``，
-就能執行任何東西。哪些套件可以載入，由宿主程式決定：
+就能執行任何東西。閘門預設關閉：只有執行動作的人允許的套件（含子模組）可以載入：
 
 .. code-block:: python
 
    from je_api_testka import executor
 
-   executor.allow_packages("my_helpers")          # 這些套件與其子模組
-   executor.set_allow_arbitrary_packages(False)   # 其他套件在匯入前就拒絕
+   executor.allow_packages("my_helpers")
 
-這兩個開關都不是 action 命令，所以 action 檔不能自己打開閘門。被拒絕的套件會以
-``APITesterExecuteException`` 記錄在該動作的結果裡。``set_allow_arbitrary_packages(True)``
-則載入任何套件、不發警告。
+.. code-block:: bash
 
-宿主程式呼叫任一個開關之前，任何套件仍會載入，但會發出 ``DeprecationWarning``；
-之後的版本會預設拒絕允許清單以外的套件。
+   apitestka run tests/ --allow-package my_helpers
+   APITESTKA_ALLOWED_PACKAGES=my_helpers,other python -m je_api_testka -e tests.json
+
+環境變數在匯入套件時讀取，適用於每一種啟動方式（``python -m je_api_testka``、socket server、MCP server）。
+這三種都不是 action 命令，所以 action 檔不能自己打開閘門。被拒絕的套件不會被匯入，並以
+``APITesterExecuteException`` 記錄在該動作的結果裡。``executor.set_allow_arbitrary_packages(True)``
+則放行所有套件。
+
+較早的版本會載入任何套件，只發出 ``DeprecationWarning``。依賴該行為的 action 檔需要上面任一種設定。
+
+動作上的選項
+------------
+
+這些 key 和命令自己的參數放在一起，但不會傳給命令：
+
+.. code-block:: json
+
+   ["AT_test_api_method", {
+     "http_method": "get", "test_url": "{{base}}/items/{{id}}",
+     "extract": {"name": "json.data.name", "etag": "headers.ETag"},
+     "retry": {"max_attempts": 5, "initial_delay_seconds": 1},
+     "id": "item", "depends_on": ["login"], "tags": ["smoke"]
+   }]
+
+``{{name}}``
+   在請求、auth、斷言與 webhook 命令裡，用變數儲存區的值填入。``{{user.id}}`` 與 ``{{items[0]}}`` 可以深入變數
+   內部。整個字串只有一個 placeholder 時保留變數的型別，所以 ``id`` 是數字時，``{"id": "{{id}}"}`` 送出的就是
+   數字。變數未定義，或在較長的文字裡用到沒有值的變數時，動作會在送出任何東西之前失敗。
+``render_variables``
+   ``false`` 會原樣送出 placeholder。``true`` 讓 ``add_command_to_executor`` 加入的命令也填入變數。模擬伺服器、
+   模板與執行其他動作的命令預設保留 placeholder。
+``extract``
+   從結果取值存成變數，路徑寫法和 ``result_check_dict`` 相同。不是請求的命令用 ``result`` 代表整個回傳值。
+   路徑不存在時動作失敗。動作失敗時，原本要設定的變數會被移除。
+``retry``
+   嘗試次數，或含有 ``max_attempts``、``initial_delay_seconds``、``backoff_factor``、``max_delay_seconds``、
+   ``jitter`` 的物件。動作丟出例外，或請求被記錄為失敗時會再執行一次；只計入最後一次。動作本身寫錯時不會重試。
+   執行其他動作的命令不接受 ``retry``：請寫在內層的動作上。
+
+命令自己宣告了同名參數時，該選項仍是命令的參數。

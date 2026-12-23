@@ -76,7 +76,7 @@ class RequestSpec:
 
 
 def _render(value: Any) -> Any:
-    return None if value is None else render_template(value, store=variable_store)
+    return None if value is None else render_template(value, store=variable_store, strict=True)
 
 
 def _request_kwargs(spec: RequestSpec) -> Dict[str, Any]:
