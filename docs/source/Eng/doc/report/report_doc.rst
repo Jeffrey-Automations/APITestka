@@ -60,8 +60,9 @@ Credentials
 -----------
 
 Every report masks what goes by the name of a credential (``password``, ``access_token``, ``client_secret``, ``X-Api-Key``,
-``Authorization`` and similar) in headers, URLs and JSON, form, XML or plain bodies, and every cookie value. A secret under another
-name, or in the path of a URL, looks like data and stays visible, so look through a report before you share it.
+``Authorization`` and similar) in headers, URLs and JSON, form, XML or plain bodies, every cookie value, and a token or a name and
+password after ``Bearer`` or ``Basic`` wherever it appears. Any other secret under another name, or in the path of a URL, looks like
+data and stays visible, so look through a report before you share it.
 
 .. code-block:: python
 
