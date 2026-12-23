@@ -71,6 +71,22 @@ OpenAPI / Postman import
    convert_spec_file("openapi.json", spec_format="openapi")
    convert_spec_file("collection.json", spec_format="postman")
 
+Every command that takes an OpenAPI document reads JSON and, with the ``yaml`` extra, YAML.
+
+From a Postman 2.1 collection the import takes the folders (as ``tags``), path and query parameters, headers, raw, form,
+multipart and GraphQL bodies, basic, bearer, API key and OAuth 2.0 authorization, also when a folder or the collection
+sets it, and the status a test script expects with ``to.have.status(...)``. Postman's ``{{name}}`` variables work as they
+are.
+
+.. code-block:: bash
+
+   apitestka import collection.json actions.json --profile dev.json
+   apitestka run actions.json --env dev.json --var token=...
+
+``--profile`` writes the collection's own variables to an environment profile. What cannot be converted (other script
+code, files to upload, ``{{$guid}}``-style variables, other authorization types) and the variables you still have to
+set are printed to stderr.
+
 The ``apitestka import`` CLI subcommand wraps this for shell users.
 
 Each OpenAPI operation becomes one request that expects the lowest documented 2xx status. Path parameters, required

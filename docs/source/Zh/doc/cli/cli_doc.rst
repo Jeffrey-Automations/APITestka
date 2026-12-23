@@ -82,8 +82,8 @@ TestPioneer 啟動 runner 時會把 ``TEST_PIONEER_ARTIFACT_DIR`` 設為該次�
      - 建立專案目錄
    * - ``mock [--host] [--port] [--config]``
      - 啟動 Flask 模擬伺服器；``--config`` 另外加上 WebSocket 與 gRPC 端點（見模擬伺服器一章）
-   * - ``import INPUT OUTPUT [--format openapi|postman]``
-     - 把 OpenAPI 文件或 Postman collection 轉成動作 JSON
+   * - ``import INPUT OUTPUT [--format auto|openapi|postman] [--base-url URL] [--profile FILE]``
+     - 把 OpenAPI 3 文件（JSON 或 YAML）或 Postman collection 轉成動作 JSON
    * - ``repl``
      - 互動式 JSON 動作 REPL
    * - ``summary``

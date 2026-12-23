@@ -571,7 +571,8 @@ apitestka validate tests/ --env envs/dev.json                     # find mistake
 apitestka validate --schema -o apitestka.schema.json              # command and option completion in your editor
 apitestka create my_project
 apitestka mock --port 9000
-apitestka import openapi.json out.json --base-url '{{base}}'    # example parameters and body, expected status
+apitestka import openapi.yaml out.json --base-url '{{base}}'    # example parameters and body, expected status
+apitestka import postman.json out.json --profile dev.json       # bodies, authorization, variables; names what it leaves out
 apitestka repl                          # JSON action REPL
 apitestka summary                       # ANSI-coloured summary
 apitestka scaffold https://api/x out.json
@@ -877,6 +878,7 @@ pip install 'je_api_testka[websocket]'
 pip install 'je_api_testka[grpc]'
 pip install 'je_api_testka[ai]'
 pip install 'je_api_testka[schema]'
+pip install 'je_api_testka[yaml]'
 pip install 'je_api_testka[security]'
 pip install 'je_api_testka[otel]'
 pip install 'je_api_testka[mcp]'

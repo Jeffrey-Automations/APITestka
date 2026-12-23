@@ -552,7 +552,8 @@ apitestka validate tests/ --env envs/dev.json                     # 不送出任
 apitestka validate --schema -o apitestka.schema.json              # 讓編輯器補齊命令與選項
 apitestka create my_project
 apitestka mock --port 9000
-apitestka import openapi.json out.json --base-url '{{base}}'    # 含範例參數、內容與預期狀態碼
+apitestka import openapi.yaml out.json --base-url '{{base}}'    # 含範例參數、內容與預期狀態碼
+apitestka import postman.json out.json --profile dev.json       # 含內容、授權與變數,並列出未能轉換的部分
 apitestka repl                          # JSON action REPL
 apitestka summary                       # ANSI 彩色摘要
 apitestka scaffold https://api/x out.json
@@ -843,6 +844,7 @@ pip install 'je_api_testka[websocket]'
 pip install 'je_api_testka[grpc]'
 pip install 'je_api_testka[ai]'
 pip install 'je_api_testka[schema]'
+pip install 'je_api_testka[yaml]'
 pip install 'je_api_testka[security]'
 pip install 'je_api_testka[otel]'
 pip install 'je_api_testka[mcp]'

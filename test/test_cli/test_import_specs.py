@@ -102,3 +102,36 @@ def test_the_import_command_takes_a_base_url(tmp_path):
     assert main(["import", str(source), str(target), "--base-url", "{{base}}/"]) == 0
     [action] = json.loads(target.read_text(encoding="utf-8"))
     assert action[1]["test_url"] == "{{base}}/items/1"
+
+
+OPENAPI_YAML = """
+openapi: 3.0.0
+servers: [{url: "https://api.invalid"}]
+paths: {/items: {get: {responses: {200: {description: ok}}}}}
+"""
+
+
+def test_import_reads_yaml_and_finds_the_format(tmp_path):
+    pytest.importorskip("yaml")
+    source, target = tmp_path / "api.yaml", tmp_path / "out.json"
+    source.write_text(OPENAPI_YAML, encoding="utf-8")
+    assert main(["import", str(source), str(target)]) == 0
+    (_name, options), = json.loads(target.read_text(encoding="utf-8"))
+    assert (options["test_url"], options["result_check_dict"]) == ("https://api.invalid/items", {"status_code": 200})
+
+
+@pytest.mark.parametrize("content, expected", [
+    ("{}", "neither an OpenAPI 3 document"), ("[]", "neither"), ("{", "api.json"),
+    ('{"swagger": "2.0"}', "Swagger 2.0 is not supported"),
+])
+def test_import_says_why_it_cannot(tmp_path, capsys, content, expected):
+    source, target = tmp_path / "api.json", tmp_path / "out.json"
+    source.write_text(content, encoding="utf-8")
+    assert main(["import", str(source), str(target)]) == 2
+    assert expected in capsys.readouterr().err
+    assert not target.exists()
+
+
+def test_import_of_a_missing_file(tmp_path, capsys):
+    assert main(["import", str(tmp_path / "missing.json"), str(tmp_path / "out.json")]) == 2
+    assert "missing.json" in capsys.readouterr().err

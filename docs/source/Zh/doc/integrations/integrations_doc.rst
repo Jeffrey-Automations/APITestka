@@ -69,6 +69,20 @@ OpenAPI / Postman 匯入
    convert_spec_file("openapi.json", spec_format="openapi")
    convert_spec_file("collection.json", spec_format="postman")
 
+所有接受 OpenAPI 文件的命令都能讀 JSON;安裝 ``yaml`` extra 後也能讀 YAML。
+
+從 Postman 2.1 collection 匯入時,會帶入資料夾(成為 ``tags``)、路徑與查詢參數、標頭、raw、表單、multipart 與 GraphQL
+內容,basic、bearer、API key 與 OAuth 2.0 授權(包括由資料夾或 collection 設定的),以及測試腳本用
+``to.have.status(...)`` 預期的狀態碼。Postman 的 ``{{name}}`` 變數可以直接使用。
+
+.. code-block:: bash
+
+   apitestka import collection.json actions.json --profile dev.json
+   apitestka run actions.json --env dev.json --var token=...
+
+``--profile`` 會把 collection 自己的變數寫成環境設定檔。無法轉換的部分(其他腳本程式碼、要上傳的檔案、``{{$guid}}`` 這類
+變數、其他授權方式)以及還需要設定的變數,會列在 stderr。
+
 也可以直接用 ``apitestka import`` CLI 子命令。
 
 每個 OpenAPI operation 會變成一個請求，並預期文件裡最小的 2xx 狀態碼。路徑參數、必填的 query 與標頭參數以及 JSON

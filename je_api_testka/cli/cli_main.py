@@ -31,6 +31,7 @@ from je_api_testka.ai.backend import BACKEND_NAMES, select_ai_backend
 from je_api_testka.ai.test_generator import generate_tests_from_openapi
 from je_api_testka.cli.cli_common import run_action_path
 from je_api_testka.cli.contract_cli import configure_contract_parser
+from je_api_testka.cli.import_cli import configure_import_parser
 from je_api_testka.cli.load_cli import configure_load_parser
 from je_api_testka.cli.run_cli import configure_run_parser
 from je_api_testka.cli.spec_cli import configure_spec_parser
@@ -66,15 +67,6 @@ def _cmd_mock(args: argparse.Namespace) -> int:
         server.start_mock_server()
     finally:
         stop_protocol_mocks()
-    return 0
-
-
-def _cmd_import(args: argparse.Namespace) -> int:
-    from je_api_testka.cli.import_specs import convert_spec_file
-
-    actions = convert_spec_file(args.input, args.format, args.base_url)
-    output = Path(args.output)
-    output.write_text(json.dumps(actions, indent=2, ensure_ascii=False), encoding="utf-8")
     return 0
 
 
@@ -149,7 +141,7 @@ def _cmd_generate_tests(args: argparse.Namespace) -> int:
 
 
 def _configure_generate_tests_parser(generate_parser: argparse.ArgumentParser) -> None:
-    generate_parser.add_argument("spec", help="OpenAPI document (JSON)")
+    generate_parser.add_argument("spec", help="OpenAPI document (JSON or YAML)")
     generate_parser.add_argument("-o", "--output", help="Destination action JSON file (default: stdout)")
     generate_parser.add_argument("--ai", choices=BACKEND_NAMES,
                                  help="AI backend to use (default: APITESTKA_AI_BACKEND, else noop)")
@@ -188,18 +180,7 @@ def build_parser() -> argparse.ArgumentParser:
     mock_parser.add_argument("--config", help="JSON file with http, websocket and grpc mock endpoints")
     mock_parser.set_defaults(func=_cmd_mock)
 
-    import_parser = sub.add_parser("import", help="Convert specs to action JSON")
-    import_parser.add_argument("input", help="OpenAPI / Postman collection file")
-    import_parser.add_argument("output", help="Destination JSON file")
-    import_parser.add_argument(
-        "--format",
-        choices=("openapi", "postman"),
-        default="openapi",
-        help="Source spec format",
-    )
-    import_parser.add_argument("--base-url", default="",
-                               help="OpenAPI: use this instead of the document's server, e.g. '{{base}}'")
-    import_parser.set_defaults(func=_cmd_import)
+    configure_import_parser(sub.add_parser("import", help="Convert an OpenAPI or Postman document to action JSON"))
 
     repl_parser = sub.add_parser("repl", help="Interactive JSON-action REPL")
     repl_parser.set_defaults(func=_cmd_repl)

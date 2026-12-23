@@ -84,8 +84,8 @@ The ``apitestka`` command (installed with the package) groups the everyday tasks
      - Scaffold a project directory
    * - ``mock [--host] [--port] [--config]``
      - Start the Flask mock server; ``--config`` adds WebSocket and gRPC endpoints (see Mock Server)
-   * - ``import INPUT OUTPUT [--format openapi|postman]``
-     - Convert an OpenAPI document or Postman collection into action JSON
+   * - ``import INPUT OUTPUT [--format auto|openapi|postman] [--base-url URL] [--profile FILE]``
+     - Convert an OpenAPI 3 document (JSON or YAML) or a Postman collection into action JSON
    * - ``repl``
      - Interactive JSON-action REPL
    * - ``summary``
