@@ -5,7 +5,6 @@ import json
 
 import pytest
 from flask import Flask, jsonify, make_response, redirect, request
-from werkzeug.serving import make_server
 
 from je_api_testka import execute_action
 from je_api_testka import test_api_method_httpx as httpx_request
@@ -23,10 +22,8 @@ OTHER = {requests_request: httpx_request, httpx_request: requests_request, deleg
 
 
 @pytest.fixture
-def server():
+def server(serve_app):
     """Yield the base URL of a server that counts its calls."""
-    import threading
-
     app = Flask(__name__)
     calls = []
 
@@ -58,12 +55,7 @@ def server():
     def _image():
         return b"\x89PNG\xff\x00", 200, {"Content-Type": "image/png"}
 
-    running = make_server("127.0.0.1", 0, app, threaded=True)
-    thread = threading.Thread(target=running.serve_forever, daemon=True)
-    thread.start()
-    yield f"http://127.0.0.1:{running.server_port}", calls  # NOSONAR S5332 - loopback test server
-    running.shutdown()
-    thread.join(5)
+    yield serve_app(app), calls
     stop_cassette()
 
 

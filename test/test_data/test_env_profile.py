@@ -28,13 +28,13 @@ def test_load_env_profile_rejects_non_object(tmp_path):
 
 
 def test_a_value_from_the_environment_is_masked_in_the_result(tmp_path, monkeypatch):
-    monkeypatch.setenv("APITESTKA_TEST_TOKEN", "private")
+    monkeypatch.setenv("APITESTKA_TEST_TOKEN", "hush-hush")
     target = tmp_path / "dev.json"
     target.write_text(json.dumps({"token": {"$env": "APITESTKA_TEST_TOKEN"}, "limits": {"n": 1}}), encoding="utf-8")
     store = VariableStore()
     profile = load_env_profile(str(target), store=store)
-    assert store.snapshot() == {"token": "private", "limits": {"n": 1}}
-    assert "private" not in repr(profile)
+    assert store.snapshot() == {"token": "hush-hush", "limits": {"n": 1}}
+    assert "hush-hush" not in repr(profile)
 
 
 def test_an_unset_environment_variable_sets_nothing(tmp_path, monkeypatch):

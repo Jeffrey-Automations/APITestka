@@ -62,6 +62,10 @@ class _MockServerThread(threading.Thread):
         finally:
             socket.getfqdn = original_getfqdn
 
+    @property
+    def port(self) -> int:
+        return self._server.server_port
+
     def run(self) -> None:
         self._server.serve_forever()
 
@@ -234,18 +238,25 @@ def _provider_app(states: list) -> Flask:
 
 
 @pytest.fixture
-def provider():
-    """Yield ``(base_url, states)``; ``states`` collects provider-state setup calls."""
+def serve_app():
+    """Yield a function that serves a Flask app on a free loopback port and returns its base URL."""
+    running = []
+
+    def _serve(app: Flask) -> str:
+        thread = _MockServerThread(app, MOCK_HOST, 0)
+        thread.start()
+        running.append(thread)
+        # Local in-process server on loopback; HTTPS not applicable.
+        return f"http://{MOCK_HOST}:{thread.port}"  # NOSONAR S5332
+
+    yield _serve
+    for thread in running:
+        thread.shutdown()
+        thread.join(5)
+
+
+@pytest.fixture
+def provider(serve_app):
+    """Return ``(base_url, states)``; ``states`` collects provider-state setup calls."""
     states: list = []
-    original_getfqdn = socket.getfqdn
-    socket.getfqdn = lambda name="": name or "127.0.0.1"  # avoid reverse DNS on some CI runners
-    try:
-        server = make_server("127.0.0.1", 0, _provider_app(states), threaded=True)
-    finally:
-        socket.getfqdn = original_getfqdn
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    # Local in-process provider on loopback; HTTPS not applicable.
-    yield f"http://127.0.0.1:{server.server_port}", states  # NOSONAR S5332
-    server.shutdown()
-    thread.join(5)
+    return serve_app(_provider_app(states)), states

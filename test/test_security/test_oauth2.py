@@ -4,11 +4,9 @@ from __future__ import annotations
 import base64
 import json
 import logging
-import threading
 
 import pytest
 from flask import Flask, jsonify, redirect, request
-from werkzeug.serving import make_server
 
 from je_api_testka import execute_action
 from je_api_testka import test_record_instance as record
@@ -22,8 +20,8 @@ CLIENT_SECRET = "client+private/secret"  # nosec B105 - test value
 
 
 @pytest.fixture
-def endpoint():
-    """Yield the base URL of a token endpoint and the requests it got."""
+def endpoint(serve_app):
+    """Return the base URL of a token endpoint and the requests it got."""
     app = Flask(__name__)
     seen = []
 
@@ -49,12 +47,7 @@ def endpoint():
         good = request.headers.get("Authorization") == f"Bearer {TOKEN}"
         return jsonify({"good": good}), 200 if good else 401
 
-    server = make_server("127.0.0.1", 0, app, threaded=True)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    yield f"http://127.0.0.1:{server.server_port}", seen  # NOSONAR S5332 - loopback test server
-    server.shutdown()
-    thread.join(5)
+    return serve_app(app), seen
 
 
 def test_client_credentials_in_the_header(endpoint):

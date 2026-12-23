@@ -48,7 +48,7 @@ def _get(url, **options):
 
 def test_action_files_are_tests(pytester, run_pytest, mock_url):
     _action_file(pytester, "good", {"api_testka": [_get(f"{mock_url}/get")]})
-    _action_file(pytester, "bad", [_get(f"{mock_url}/status/500?token=private"), ["AT_no_such_command"],
+    _action_file(pytester, "bad", [_get(f"{mock_url}/status/500?token=hush-hush"), ["AT_no_such_command"],
                                    _get(f"{mock_url}/get")])
     _action_file(pytester, "empty", {"api_testka": []})
     (pytester.path / "broken.apitestka.json").write_text("{", encoding="utf-8")
@@ -59,7 +59,7 @@ def test_action_files_are_tests(pytester, run_pytest, mock_url):
     assert "good.apitestka.json::good PASSED" in output
     result.stdout.fnmatch_lines(["*action file bad.apitestka.json*", "*GET http*/status/500*: *500*"])
     assert "AT_no_such_command" in output
-    assert "private" not in output
+    assert "hush-hush" not in output
     assert "Traceback" not in output
 
 
