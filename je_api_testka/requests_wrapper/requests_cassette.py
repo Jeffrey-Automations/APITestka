@@ -3,10 +3,11 @@ from __future__ import annotations
 
 from email.message import Message
 from io import BytesIO
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Mapping, Optional
 
 import requests
 from requests.adapters import HTTPAdapter
+from requests.utils import guess_filename
 from urllib3 import HTTPHeaderDict, HTTPResponse
 
 from je_api_testka.connection.cassette_session import (
@@ -54,6 +55,24 @@ class _ReplayAdapter(HTTPAdapter):
         return self.build_response(request, raw)
 
 
+def _read_uploads(files: Any) -> Any:
+    """
+    Return ``files`` with the content of each file object in its place, under the name requests gives it.
+
+    Looking the request up reads the files, and requests does not rewind them before it sends.
+    """
+    def _content(field: str, value: Any) -> Any:
+        if isinstance(value, (tuple, list)):
+            name, body, *rest = value
+            return (name, body.read(), *rest) if hasattr(body, "read") else value
+        return (guess_filename(value) or field, value.read()) if hasattr(value, "read") else value
+
+    if not files:
+        return files
+    pairs = files.items() if isinstance(files, Mapping) else files
+    return [(field, _content(field, value)) for field, value in pairs]
+
+
 def send_through_cassette(active: ActiveCassette, live: Callable[..., requests.Response], http_method: str,
                           shared: Optional[requests.Session], url: str, options: dict) -> requests.Response:
     """
@@ -62,6 +81,8 @@ def send_through_cassette(active: ActiveCassette, live: Callable[..., requests.R
     :param shared: the session of the ``session_*`` methods, whose cookies and headers apply to a replay too.
     """
     refuse_streamed_body(options)
+    if "files" in options:
+        options = {**options, "files": _read_uploads(options["files"])}
     if active.replays:
         try:
             with requests.Session() as session:

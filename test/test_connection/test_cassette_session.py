@@ -1,9 +1,12 @@
 """A cassette in use answers and records the requests of every HTTP backend."""
 from __future__ import annotations
 
+import io
 import json
+import re
 
 import pytest
+import requests
 from flask import Flask, jsonify, make_response, redirect, request
 
 from je_api_testka import execute_action
@@ -206,3 +209,29 @@ def test_a_retry_while_recording_is_sent_again_and_the_last_answer_stays(name, s
     assert record.error_record_list == []
     assert variable_store.get("ready") is True
     variable_store.clear()
+
+
+@BACKENDS
+@pytest.mark.parametrize("named", [False, True])
+def test_an_uploaded_file_is_sent_whole_after_a_miss(send, named, server, tape, tmp_path):
+    base, calls = server
+    source = tmp_path / "a.txt"
+    source.write_bytes(b"whole content")
+    for mode in ("auto", "replay"):
+        with cassette_in_use(tape, mode), source.open("rb") as handle:
+            files = {"f": ("b.txt", handle, "text/plain") if named else handle}
+            answer = send("post", f"{base}/count", files=files, timeout=30)["response_data"]["json"]
+            assert "whole content" in answer["body"]
+            assert f'filename="{"b.txt" if named else "a.txt"}"' in answer["body"]
+    assert len(calls) == 1
+
+
+def test_uploads_without_a_file_name_look_as_without_a_cassette(server, tape):
+    base, _calls = server
+    uploads = [("f", io.BytesIO(b"one")), ("g", "two"), ("h", ("n.txt", "three"))]
+    plain = requests.Request("POST", base, files=[(name, value) for name, value in uploads]).prepare().body
+    uploads[0][1].seek(0)
+    with cassette_in_use(tape):
+        sent = requests_request("post", f"{base}/count", files=uploads)["response_data"]["json"]["body"]
+    names = re.compile(r'(?:file)?name="[^"]*"')
+    assert names.findall(sent) == names.findall(plain.decode())
