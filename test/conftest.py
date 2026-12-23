@@ -52,15 +52,7 @@ def _build_mock_app() -> Flask:
 class _MockServerThread(threading.Thread):
     def __init__(self, app: Flask, host: str, port: int) -> None:
         super().__init__(daemon=True)
-        # werkzeug's server_bind calls socket.getfqdn(host), which on some
-        # CI runners (notably macOS) hangs on reverse DNS for 127.0.0.1.
-        # Temporarily bypass the lookup.
-        original_getfqdn = socket.getfqdn
-        socket.getfqdn = lambda name="": name or host
-        try:
-            self._server = make_server(host, port, app, threaded=True)
-        finally:
-            socket.getfqdn = original_getfqdn
+        self._server = make_server(host, port, app, threaded=True)
 
     @property
     def port(self) -> int:
@@ -85,7 +77,21 @@ def _wait_for_server(host: str, port: int, timeout_seconds: float = 5.0) -> None
 
 
 @pytest.fixture(scope="session", autouse=True)
-def mock_server():
+def no_reverse_lookup_of_loopback():
+    """
+    Every ``http.server`` asks for the full name of the address it binds.
+
+    For 127.0.0.1 that is a reverse DNS lookup, which takes more than 30 seconds on some CI runners
+    (notably macOS). No test needs the name.
+    """
+    lookup = socket.getfqdn
+    socket.getfqdn = lambda name="": name if name in (MOCK_HOST, "localhost") else lookup(name)
+    yield
+    socket.getfqdn = lookup
+
+
+@pytest.fixture(scope="session", autouse=True)
+def mock_server(no_reverse_lookup_of_loopback):
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
     thread = _MockServerThread(_build_mock_app(), MOCK_HOST, MOCK_PORT)
     thread.start()
