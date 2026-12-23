@@ -3,7 +3,7 @@
 anthropic>=2.3.0,<3
 defusedxml
 Flask
-grpcio>=1.60
+grpcio>=1.86.1
 httpx
 je_action_core>=0.0.4
 jsonpath-ng>=1.6
