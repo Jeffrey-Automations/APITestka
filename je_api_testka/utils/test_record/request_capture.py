@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, cast
 from httpx import InvalidURL, RequestError, UnsupportedProtocol
 from requests.exceptions import RequestException
 
+from je_api_testka.utils.assert_result.result_check import field_mismatch
 from je_api_testka.utils.exception.exceptions import APIAssertException, APICheckException, APITesterException
 from je_api_testka.utils.test_record.contract import from_legacy_record, get_optional_run_context
 
@@ -93,19 +94,19 @@ def _assertions(pending: _PendingRequest) -> list[dict[str, object]]:
         return []
     assertions = []
     for key, expected in checks.items():
-        passed = pending.response.get(key) == expected
-        assertion = {"type": str(key), "passed": passed}
-        if not passed:
-            assertion["message"] = f"value should be {expected} but value was {pending.response.get(key)}"
+        problem = field_mismatch(pending.response, key, expected)
+        assertion = {"type": str(key), "passed": problem is None}
+        if problem is not None:
+            assertion["message"] = problem
         assertions.append(assertion)
-        if not passed:
+        if problem is not None:
             break
     return assertions
 
 
 def _finish(pending: _PendingRequest) -> None:
     if pending.response is None and pending.error is None:
-        return  # A SOAP wrapper delegates to another captured invocation.
+        return
     if pending.error is None and not pending.arguments.get("record_request_info", True):
         return
     configuration_errors = (APITesterException, ValueError, TypeError, InvalidURL, UnsupportedProtocol)

@@ -162,5 +162,17 @@ class APIContractException(APITesterException):
     """A consumer contract is malformed, or it does not hold against a provider or its OpenAPI document."""
 
 
+class APIUndefinedVariableException(APITesterException):
+    """A ``{{name}}`` placeholder names a variable that is not defined, or that has no value."""
+
+
+class APIExtractException(APITesterException):
+    """The result of an action does not hold a value its ``extract`` option names."""
+
+
+class APICassetteException(APITesterException):
+    """The cassette in use holds no response for a request, or it cannot be read."""
+
+
 class APIAIBackendException(APITesterException):
     """An AI backend is misconfigured or the provider rejected the request."""

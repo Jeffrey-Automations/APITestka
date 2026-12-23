@@ -79,7 +79,7 @@ The ``apitestka`` command (installed with the package) groups the everyday tasks
    * - Subcommand
      - Description
    * - ``run PATH``
-     - Execute an action JSON file or every JSON file in a directory
+     - Execute an action JSON file or every JSON file in a directory (options below)
    * - ``create PATH``
      - Scaffold a project directory
    * - ``mock [--host] [--port] [--config]``
@@ -109,6 +109,48 @@ The ``apitestka`` command (installed with the package) groups the everyday tasks
    * - ``spec check SPEC``
      - Check the committed OpenAPI document against the tests: drift, coverage, missing tests (see Test-as-Spec Loop)
 
+Options of ``run``
+------------------
+
+.. code-block:: bash
+
+   apitestka run tests/ --env envs/dev.json --var user=ann --tag smoke --parallel 8 --report junit:junit.xml
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Option
+     - Description
+   * - ``--env FILE``
+     - Load an environment profile first; repeatable, a later file wins
+   * - ``--var NAME=VALUE``
+     - Set one variable, over the profiles; repeatable
+   * - ``--tag TAG``
+     - Run only actions with this tag, and what they ``depends_on``; repeatable
+   * - ``--include-untagged``
+     - With ``--tag``, also run the actions without tags
+   * - ``--parallel N``
+     - Send up to N independent requests at the same time
+   * - ``--report FORMAT:PATH``
+     - Write a report after the run: ``html``, ``json``, ``xml``, ``junit``, ``markdown`` or ``allure``; repeatable
+   * - ``--cassette FILE``
+     - Answer HTTP requests from this recording and record what it does not hold (see Connection Layer)
+   * - ``--cassette-mode MODE``
+     - ``auto`` (default), ``replay``: never use the network, ``record``: send everything again
+   * - ``--dns HOST=ADDRESS``
+     - Connect to this address for the host; repeatable
+   * - ``--allow-package NAME``
+     - Let ``AT_add_package_to_executor`` load this package; repeatable (see Package Gate)
+
+With ``--parallel``, a request waits for the actions it ``depends_on`` and for the request whose ``extract``
+sets a variable it uses. Any other command (loading a profile, starting a mock, writing a report) runs alone,
+in its place.
+
+Each failure is printed to stderr. The exit status is 0 when everything passed, 1 when something failed or a
+report could not be written, and 2 when there was nothing to run: a missing path, a profile that cannot be
+loaded, or a tag no action has.
+
 Inferring an OpenAPI document
 -----------------------------
 
@@ -124,3 +166,27 @@ files to run first, or both; each option can be repeated.
 Without ``-o`` the document is printed to stdout. The command exits with 2 when no source is
 given or a ``--run`` path does not exist, and with 1 (writing nothing) when no successful
 record was found.
+
+Action files in pytest
+----------------------
+
+The package installs a pytest plugin that collects every file whose name ends in ``.apitestka.json`` as one test,
+next to the tests written in Python:
+
+.. code-block:: bash
+
+   pytest tests/ --apitestka-env envs/dev.json
+   pytest tests/login.apitestka.json
+
+.. code-block:: ini
+
+   [pytest]
+   apitestka_env = envs/base.json
+
+* The test fails with one line per failed action or request, and also when the file holds no action or cannot be read.
+* Profiles from ``apitestka_env`` are loaded first (paths relative to the ini file), then those of
+  ``--apitestka-env``, which can be repeated.
+* The test record starts empty and is cleared afterwards, and variables go back to what they were, so files do not
+  depend on each other. Variables set in ``conftest.py`` are visible.
+* A mock server, cassette or DNS override that a file switches on stays on until something switches it off.
+* Reports come from pytest, for example with ``--junitxml``.

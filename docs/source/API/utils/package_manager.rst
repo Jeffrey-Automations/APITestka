@@ -20,7 +20,7 @@ PackageManager Class
        def set_allow_arbitrary_packages(self, enabled: bool) -> None:
            """
            Allow (True) or refuse (False) packages outside the allowlist.
-           Until it is called, any package loads with a DeprecationWarning.
+           Refused by default.
            """
 
        def allow_packages(self, *packages: str) -> None:

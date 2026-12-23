@@ -8,6 +8,7 @@ from typing import Optional
 from je_api_testka.httpx_wrapper.async_httpx_method import test_api_method_httpx_async
 from je_api_testka.httpx_wrapper.httpx_method import test_api_method_httpx
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
+from je_api_testka.utils.logging.redaction import scrub
 
 DEFAULT_GRAPHQL_TIMEOUT_SECONDS: int = 30
 
@@ -32,7 +33,7 @@ def test_api_method_graphql(
 ) -> Optional[dict]:
     """Send a GraphQL POST request and return the recorded response payload."""
     apitestka_logger.info(
-        f"graphql_method test_api_method_graphql url: {url} operation_name: {operation_name}"
+        f"graphql_method test_api_method_graphql url: {scrub(url)} operation_name: {operation_name}"
     )
     payload = _build_payload(query, variables, operation_name)
     return test_api_method_httpx(
@@ -56,7 +57,7 @@ async def test_api_method_graphql_async(
 ) -> Optional[dict]:
     """Async variant of :func:`test_api_method_graphql`."""
     apitestka_logger.info(
-        f"graphql_method test_api_method_graphql_async url: {url} operation_name: {operation_name}"
+        f"graphql_method test_api_method_graphql_async url: {scrub(url)} operation_name: {operation_name}"
     )
     payload = _build_payload(query, variables, operation_name)
     return await test_api_method_httpx_async(

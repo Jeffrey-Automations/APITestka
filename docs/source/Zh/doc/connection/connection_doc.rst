@@ -21,6 +21,10 @@ ConnectionOptions
    )
    merged = apply_to_requests_kwargs(options, {"timeout": 5})
 
+``cert``、``proxies`` 與 ``verify`` 在 ``requests`` 和兩種 ``httpx`` 後端的意義相同,直接當成請求的關鍵字參數
+也可以。httpx 會把用戶端憑證放進 TLS context,並讓每個 proxy 成為 client 的 transport。``proxies`` 可以是單一
+URL,或 scheme 對應 URL 的 mapping。
+
 DNS override
 ------------
 
@@ -57,8 +61,38 @@ VCR-style cassette
 
    replay_or_record(cassette, "GET", "https://x.invalid", "", perform_request, extract)
 
+整次執行都套用
+--------------
+
+DNS override 與 cassette 都可以直接開啟,不必在 Python 裡包住請求:action 檔用 ``AT_set_dns_override`` 與
+``AT_use_cassette``,命令列用 ``--dns`` 與 ``--cassette``,Python 用 ``set_dns_override`` 與 ``use_cassette``
+(``with`` 區塊用 ``cassette_in_use``)。
+
+.. code-block:: bash
+
+   apitestka run tests/ --cassette tape.json                          # 用裡面的回應,沒有的才送出並錄下
+   apitestka run tests/ --cassette tape.json --cassette-mode replay   # 完全不使用網路
+   apitestka run tests/ --cassette tape.json --cassette-mode record   # 全部重新送出
+   apitestka run tests/ --dns api.example.invalid=127.0.0.1
+
+使用 cassette 時要知道:
+
+* 涵蓋 ``requests``、``httpx`` 與 GraphQL 後端。WebSocket、SSE 與 gRPC 仍會使用網路。
+* 請求以 method、URL 與內容辨識,不比對標頭,所以同一個 URL 換了 token 會得到同樣的答案;這種情況請使用另一個
+  cassette。
+* 每種請求只有一個回應,也就是最後一個。錄製時,重試與輪詢每次都會送出;重播時則直接得到最後的答案。
+* 請求標頭不會保存,``Set-Cookie`` 的值會遮蔽。URL、請求內容與回應內容會原樣保存,所以請用測試帳號錄製,
+  分享之前先看過內容。重播的回應沒有 ``Content-Length`` 與 ``Content-Encoding`` 標頭,因為內容是解碼後保存的。
+* 內容是串流的請求會被拒絕,因為它只能讀取一次。
+
+使用 DNS override 時,憑證與 ``Host`` 標頭仍以原本的名稱為準。
+
 Executor 命令
 -------------
 
+* ``AT_use_cassette``(``file_path``、``mode``:``auto``、``replay`` 或 ``record``)
+* ``AT_stop_cassette``
+* ``AT_set_dns_override``(``mapping``)
+* ``AT_clear_dns_override``
 * ``AT_cassette_lookup``
 * ``AT_cassette_record``

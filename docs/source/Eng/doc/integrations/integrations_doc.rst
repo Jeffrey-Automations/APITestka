@@ -73,6 +73,15 @@ OpenAPI / Postman import
 
 The ``apitestka import`` CLI subcommand wraps this for shell users.
 
+Each OpenAPI operation becomes one request that expects the lowest documented 2xx status. Path parameters, required
+query and header parameters and the JSON body are filled from the document's examples, defaults or schema types.
+``--base-url`` (``base_url``) replaces the document's server; ``'{{base}}'`` leaves it to a variable:
+
+.. code-block:: bash
+
+   apitestka import openapi.json actions.json --base-url '{{base}}'
+   apitestka run actions.json --var base=http://localhost:8000
+
 Load testing with LoadDensity
 -----------------------------
 

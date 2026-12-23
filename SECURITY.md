@@ -28,15 +28,14 @@ promise.
 
 ## Operational notes
 
-Request arguments and assertion results are written to the INFO log, under
-the home directory or at ``APITESTKA_LOG_FILE``. Do not put live credentials
-in a run whose log will be shared.
+The log, under the home directory or at ``APITESTKA_LOG_FILE``, names commands,
+methods, URLs and errors. Header values, bodies and variables are left out and
+credentials in URLs are masked. Reports are different: they hold what was sent
+and received, so treat a saved report as confidential.
 
 TLS certificate verification stays on unless the caller turns it off.
 
-Until a host closes the package gate, an action list can still import an
-arbitrary package; the loader warns and continues. Close the gate before
-running an action list you do not trust.
-
-A SOAP call rebuilds request headers. Do not assume headers you passed in
-are still present when SOAP is enabled.
+The package gate is closed: an action list can import only the packages that
+``executor.allow_packages``, ``apitestka run --allow-package`` or
+``APITESTKA_ALLOWED_PACKAGES`` allow. Allowing ``os`` or ``subprocess`` lets an
+action list run any program.

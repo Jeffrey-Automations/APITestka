@@ -19,12 +19,15 @@ server for Claude, and more.
 ## Table of Contents
 
 - [Highlights](#highlights)
+- [Requirements](#requirements)
 - [Installation](#installation)
 - [Quick Start](#quick-start)
 - [Core Concepts](#core-concepts)
+  - [Shared Request Records](#shared-request-records)
 - [Feature Map](#feature-map)
   - [HTTP / Protocol Backends](#http--protocol-backends)
   - [Data Layer](#data-layer)
+  - [Action files: variables, chaining, retries and data rows](#action-files-variables-chaining-retries-and-data-rows)
   - [Assertions, Diffs and SLAs](#assertions-diffs-and-slas)
   - [Connection Layer](#connection-layer)
   - [Mock Server](#mock-server)
@@ -32,6 +35,7 @@ server for Claude, and more.
   - [Reports and Observability](#reports-and-observability)
   - [Integrations](#integrations)
   - [CLI / Developer Experience](#cli--developer-experience)
+  - [pytest Plugin](#pytest-plugin)
   - [Security Probes](#security-probes)
   - [OpenAPI Inference](#openapi-inference)
   - [Test-as-Spec Loop](#test-as-spec-loop)
@@ -53,7 +57,7 @@ server for Claude, and more.
 
 | Area | What you get |
 |---|---|
-| **Backends** | `requests` (sync, sessions), `httpx` (sync + async, HTTP/2), WebSocket, SSE, GraphQL |
+| **Backends** | `requests` (sync, sessions), `httpx` (sync + async, HTTP/2), WebSocket, SSE, GraphQL, gRPC |
 | **Data layer** | Variable store, `{{var}}` templating, CSV/JSON data-driven loops, env profiles, fake data |
 | **Assertions** | Field assertions, JSON Schema, JSONPath, snapshot, structural diffs, OpenAPI contract drift, response-time SLAs |
 | **Connection** | mTLS, proxies, DNS override, VCR-style cassette record/replay |
@@ -62,13 +66,23 @@ server for Claude, and more.
 | **Reports** | HTML / JSON / XML / **JUnit / Allure / Markdown** / shields.io badge / SQLite trend store / run diff / per-endpoint latency trends with anomaly detection |
 | **Integrations** | Slack / Teams / Discord webhook, GitHub PR comment, cURL & HAR importers, OpenAPI / Postman importer, LoadDensity load-test bridge |
 | **CLI / DX** | Subcommand CLI, REPL, terminal summary, shell completion, scaffold |
-| **Security** | Auth helpers (Basic / Bearer / JWT / AWS SigV4), header / CORS / rate-limit / SSRF probes, pip-audit wrapper, fuzz inputs |
+| **Security** | Auth helpers (Basic / Bearer / JWT / OAuth2 / AWS SigV4), header / CORS / rate-limit / SSRF probes, pip-audit wrapper, fuzz inputs |
 | **Spec inference** | Test record → OpenAPI, JSON Schema inference, OpenAPI changelog, test-as-spec loop (drift, coverage, generated tests for gaps) |
 | **Contract testing** | Pact v2 consumer contracts from test runs, provider verification, bidirectional check against OpenAPI |
 | **AI** | Pluggable backend with deterministic fallback for test generation, fake data, failure classification; Anthropic reference backend |
 | **MCP** | First-class Claude Code / MCP server exposing the framework as tools |
 | **GUI** | Optional PySide6 GUI: sidebar pages for every feature, request builder with history and environments, light and dark themes, English / 繁中 / 简中 / 日本語, Swagger UI embed |
 | **Cross-platform** | Windows, macOS, Linux. Python 3.11–3.14 |
+
+---
+
+## Requirements
+
+- Python 3.11 or newer. CI tests 3.11, 3.12, 3.13 and 3.14 on Ubuntu, macOS and Windows.
+- Installed with the package: `requests`, `Flask`, `httpx`, `defusedxml` and
+  [ActionCore](https://github.com/Jeffrey-Automations/ActionCore) (`je_action_core`), which provides the
+  action executor.
+- Everything else is optional and comes with an extra (below).
 
 ---
 
@@ -82,8 +96,10 @@ Optional extras (install with `pip install 'je_api_testka[<extra>]'`):
 
 | Extra | Adds |
 |---|---|
-| `gui` | PySide6 GUI |
-| `websocket` | `websockets` for the WebSocket wrapper |
+| `gui` | PySide6 GUI (pins `PySide6==6.12.1`) |
+| `websocket` | `websockets` for the WebSocket wrapper and the WebSocket mock |
+| `grpc` | `grpcio` and `protobuf` for the gRPC client and the gRPC stub server |
+| `ai` | `anthropic` for `AnthropicAIBackend` |
 | `schema` | `jsonschema` and `jsonpath-ng` for advanced assertions |
 | `security` | `pyjwt` and `botocore` for JWT / AWS SigV4 helpers |
 | `otel` | `opentelemetry-api` / `opentelemetry-sdk` for tracing hooks |
@@ -127,26 +143,24 @@ apitestka run smoke.json
 ## Core Concepts
 
 - **Backends** — every HTTP call goes through `requests_wrapper`, `httpx_wrapper`,
-  `websocket_wrapper`, `sse_wrapper`, or `graphql_wrapper`. They share a record format.
+  `websocket_wrapper`, `sse_wrapper`, `graphql_wrapper`, or `grpc_wrapper`. They share a record format.
 - **`test_record_instance`** — a thread-safe singleton that captures every request /
   response. Reports, diffs, badges, and the trend store all read from it.
 - **Executor** — a command map (`AT_*` keys) over Python callables. JSON action lists
   drive it. New features register themselves here so `apitestka run` can use them
   without writing Python.
 - **Package gate** — `AT_add_package_to_executor` imports a Python package and registers its
-  members as commands, so an action file or socket client that can name `os` or `subprocess` can
-  run anything. `executor.allow_packages("name", …)` lists the packages it may load (submodules
-  included) and `executor.set_allow_arbitrary_packages(False)` refuses the rest before importing
-  them; neither is an action command, so an action file cannot open its own gate. Until the host
-  configures the gate, any package still loads but raises a `DeprecationWarning`: a future
-  release will refuse unlisted packages by default.
-- **VariableStore** — a thread-safe key/value store. `{{var}}` placeholders inside
-  payloads, URLs, headers, and templates resolve against it. Combine with
-  `AT_extract_and_store` to chain requests.
+  members as commands, so an action file or socket client that can name `os` or `subprocess` could
+  run anything. The gate is closed: only packages the person running it allows can load (submodules
+  included). Allow them with `executor.allow_packages("name", …)` in Python,
+  `apitestka run --allow-package name`, or `APITESTKA_ALLOWED_PACKAGES=name,other` for every other
+  way to start. None of these is an action command, so an action file cannot open its own gate;
+  `executor.set_allow_arbitrary_packages(True)` lets every package through.
+- **VariableStore** — thread-safe key/value store. `{{var}}` placeholders in the request, auth and
+  assertion actions of an action file are filled from it, and `extract` fills it from a response. From
+  Python, call `render_template(...)`.
 - **Optional dependencies** — heavyweight features (WebSockets, JSON Schema, JWT, MCP)
   live behind extras and raise a friendly error if you call them without installing.
-
----
 
 ### Shared Request Records
 
@@ -154,7 +168,8 @@ Invalid methods, URLs and options remain legacy configuration failures and produ
 
 Canonical end times use the start timestamp plus monotonic elapsed time, so wall clock corrections cannot reverse the interval. Runner/configuration failures are distinct from connection and other transport errors.
 
-With ActionCore request-context support, HTTP wrappers can also capture RequestRecord v1 in an explicit run scope. Native responses and legacy reports keep their existing formats. HTTP and assertion failures retain the actual status; transport failures use null for unknown measurements. Successful calls with `record_request_info=False` are excluded; failures remain recorded. Bodies and headers are omitted by default. `from_legacy_record(..., capture_payload=True)` enables payload import and masks sensitive headers. Each context has independent records; `clean_record()` only clears the legacy singleton.
+This needs an ActionCore release that ships `je_action_core.request_context`; without it, importing
+`RunContext` raises a `RuntimeError`. With it, HTTP wrappers can also capture RequestRecord v1 in an explicit run scope. Native responses and legacy reports keep their existing formats. HTTP and assertion failures retain the actual status; transport failures use null for unknown measurements. Successful calls with `record_request_info=False` are excluded; failures remain recorded. Bodies and headers are omitted by default. `from_legacy_record(..., capture_payload=True)` enables payload import and masks sensitive headers. Each context has independent records; `clean_record()` only clears the legacy singleton.
 
 ```python
 from je_api_testka import test_api_method_requests
@@ -165,6 +180,8 @@ with use_run_context(run):
     test_api_method_requests("get", "http://localhost:8091/get")
 records_json = run.to_json()
 ```
+
+---
 
 ## Feature Map
 
@@ -178,6 +195,7 @@ records_json = run.to_json()
 | WebSocket | `test_api_method_websocket`, `test_api_method_websocket_async` (extra: `websocket`) |
 | SSE | `iter_sse_events`, `test_api_method_sse` |
 | GraphQL | `test_api_method_graphql`, `test_api_method_graphql_async` |
+| gRPC | `test_api_method_grpc` (extra: `grpc`) |
 
 ```python
 from je_api_testka import test_api_method_graphql
@@ -188,6 +206,21 @@ test_api_method_graphql(
     variables={"id": "42"},
 )
 ```
+
+```python
+from je_api_testka import test_api_method_grpc
+
+test_api_method_grpc(
+    "localhost:50051", "shop.Catalog/Get", {"sku": "a"},
+    result_check_dict={"status_code": "OK", "json.stock": {"$gt": 0}},
+    options={"descriptor_set": "shop.binpb"},     # protoc --include_imports --descriptor_set_out=shop.binpb shop.proto
+)
+```
+
+With a descriptor set, messages are JSON objects converted to and from protobuf; without one they are sent as JSON or
+text, as `GrpcStubServer` answers. Other options are `stream`, `tls`, `ca_file`, `client_cert` and `client_key`. Any
+status but `OK` fails the call unless `status_code` names it. Unary and server-streaming methods are supported; in an
+action file the command is `AT_test_api_method_grpc`.
 
 ### Data Layer
 
@@ -211,6 +244,51 @@ Executor commands: `AT_set_variable`, `AT_get_variable`, `AT_clear_variables`,
 `AT_extract_and_store`, `AT_render_template`, `AT_fake_uuid`, `AT_fake_email`,
 `AT_fake_word`, `AT_load_env_profile`.
 
+A profile value written as `{"$env": "API_TOKEN"}` is read from that environment variable, so a profile can be
+committed without its secrets.
+
+### Action files: variables, chaining, retries and data rows
+
+```json
+{
+  "api_testka": [
+    ["AT_test_api_method", {
+      "http_method": "post", "test_url": "{{base}}/login",
+      "json": {"user": "{{user}}", "password": "{{password}}"},
+      "extract": {"token": "json.access_token"},
+      "retry": 3
+    }],
+    ["AT_for_each_row", {"data_file": "items.csv", "actions": [
+      ["AT_test_api_method", {
+        "http_method": "get", "test_url": "{{base}}/items/{{id}}",
+        "headers": {"Authorization": "Bearer {{token}}"},
+        "result_check_dict": {"status_code": 200, "json.name": "{{name}}"},
+        "tags": ["smoke"]
+      }]
+    ]}]
+  ]
+}
+```
+
+```bash
+apitestka run tests.json --env envs/dev.json --var user=ann --parallel 4 --report junit:junit.xml
+```
+
+| Option on an action | Meaning |
+|---|---|
+| `{{name}}` | Filled from the variable store in request, auth, assertion and webhook commands. `{{user.id}}` and `{{items[0]}}` reach into a variable. A string that is only one placeholder keeps the variable's type. |
+| `extract` | Variables to set from the response, by the same paths as `result_check_dict`. `result` is the whole return value of a command that is not a request. |
+| `retry` | A number of attempts, or `max_attempts`, `initial_delay_seconds`, `backoff_factor`, `max_delay_seconds` and `jitter`. Only the last attempt is counted. |
+| `render_variables` | `false` sends placeholders as they are; `true` fills them for a command of your own. |
+| `id`, `depends_on`, `tags` | Order and selection. |
+
+An undefined variable fails the action: nothing is sent, the failure is in the reports, and the run ends with status 1.
+When a request or its `extract` fails, the variables it was to set are removed, so no later action uses an old value.
+Mock and template commands keep their placeholders.
+
+`AT_for_each_row` runs its actions once per row of a CSV, TSV or JSON file (`data_file`) or of an inline `rows` list,
+with the columns as variables.
+
 ### Assertions, Diffs and SLAs
 
 ```python
@@ -229,6 +307,28 @@ assert_sla(records, ResponseSLA(max_ms=2000, p95_ms=1500))
 assert_sla(sla={"max_ms": 2000})   # the run recorded so far; JSON: ["AT_assert_sla", {"sla": {...}}]
 ```
 
+**`result_check_dict`.** A key is a recorded field (`status_code`, `text`, `request_time_sec`…), a dotted path
+below one (`json.data.items[0].id`, `headers.Content-Type`, `cookies.session`) or a JSONPath over the JSON body
+(`$.items[*].id`, `schema` extra). A value is compared for equality, or is an object of operators that must all
+hold: `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$not_in`, `$contains`, `$not_contains`, `$regex`,
+`$length`, `$type`, `$exists` and `$schema` (JSON Schema, `schema` extra).
+
+```json
+["AT_test_api_method", {
+  "http_method": "get", "test_url": "https://api.example.invalid/items",
+  "result_check_dict": {
+    "status_code": {"$in": [200, 206]},
+    "json.items[0].id": {"$type": "integer", "$gt": 0},
+    "$.items[*].name": {"$length": {"$gte": 1}},
+    "headers.Content-Type": {"$regex": "^application/json"},
+    "request_time_sec": {"$lt": 2}
+  }
+}]
+```
+
+**Expected errors.** A 4xx or 5xx response is a failure unless `result_check_dict` expects its `status_code`;
+`{"status_code": 404, "json.error.code": "not_found"}` tests an error response like any other.
+
 ### Connection Layer
 
 ```python
@@ -245,6 +345,26 @@ with dns_override({"api.example.invalid": "127.0.0.1"}):
 
 cassette = Cassette("tape.json")  # offline replay-or-record
 ```
+
+**For a whole run.** Both can be switched on without wrapping requests in Python:
+
+```json
+["AT_use_cassette", {"file_path": "tape.json", "mode": "auto"}],
+["AT_set_dns_override", {"mapping": {"api.example.invalid": "127.0.0.1"}}]
+```
+
+```bash
+apitestka run tests/ --cassette tape.json --cassette-mode replay --dns api.example.invalid=127.0.0.1
+```
+
+`auto` answers what the cassette held at the start and records the rest, `replay` never uses the network and
+`record` sends everything again. Every `requests`, `httpx` and GraphQL request goes through it; WebSocket, SSE and gRPC do
+not. A request is recognised by method, URL and body, so a cassette holds one response for each, the
+last one: a retry or a poll that is recorded goes out every time, and a replay gets its final answer at once. Request headers are not stored and cookie values are masked, but URLs and bodies are
+stored as they are, so record with test accounts. `AT_stop_cassette` and `AT_clear_dns_override` switch them off.
+
+`cert`, `proxies` (one URL or a scheme-to-URL mapping) and `verify` work the same on the `requests` and both
+`httpx` backends, from `ConnectionOptions` or as plain keyword arguments of a request.
 
 ### Mock Server
 
@@ -373,6 +493,10 @@ with instrument_request("GET", "https://x.invalid"):
     test_api_method_requests("get", "https://x.invalid")
 ```
 
+Set `APITESTKA_OTEL=1` (or run `AT_enable_tracing`) to put every HTTP request in a span with its method, URL and
+status. The spans go to the tracer provider in place, for example under `opentelemetry-instrument apitestka run`;
+`APITESTKA_OTEL=console` or `otlp` sets up that exporter when there is none.
+
 ### Integrations
 
 ```python
@@ -419,13 +543,21 @@ action when a threshold is broken.
                       "thresholds": {"max_failure_rate": 0.01, "max_p95_ms": 500}}]
 ```
 
+**Socket server.** `start_apitestka_socket_server()` runs the actions of anyone who can connect to it. Set
+`APITESTKA_SOCKET_TOKEN` (or pass `secret=`) and every request must start with the line `AUTH <secret>`. The
+connection is not encrypted, so keep the server on `localhost` or a trusted network.
+
 ### CLI / Developer Experience
 
 ```bash
 apitestka run actions.json              # or directory
+apitestka run tests/ --env envs/dev.json --var user=ann           # variables from a profile, then one by one
+apitestka run tests/ --tag smoke --parallel 8                     # a selection, and what it depends on
+apitestka run tests/ --report junit:junit.xml --report html:run   # html, json, xml, junit, markdown or allure
+apitestka run tests/ --allow-package my_helpers                   # see Package gate under Core Concepts
 apitestka create my_project
 apitestka mock --port 9000
-apitestka import openapi.json out.json --format openapi
+apitestka import openapi.json out.json --base-url '{{base}}'    # example parameters and body, expected status
 apitestka repl                          # JSON action REPL
 apitestka summary                       # ANSI-coloured summary
 apitestka scaffold https://api/x out.json
@@ -440,7 +572,36 @@ apitestka trend check                                                           
 apitestka spec check openapi.json --run tests/ --min-coverage 0.8               # see Test-as-Spec Loop
 ```
 
-`python -m je_api_testka -e/-d/--execute_str` and `apitestka run` exit with status 1 when an action raised or a request was recorded as failed; the remaining actions still run first. Under [TestPioneer](https://github.com/Jeffrey-Automations/TestPioneer), which sets `TEST_PIONEER_ARTIFACT_DIR`, a report asked for under a relative name (HTML, JSON, XML, JUnit, Markdown, Allure, badge) is written below that directory, so the workflow needs no `artifacts:` entry for it.
+`python -m je_api_testka -e/-d/--execute_str` and `apitestka run` exit with status 1 when an action raised or a request was recorded as failed; the remaining actions still run first. `apitestka run` also lists each failure on stderr, and exits with 2 when the path, a profile or the tag leaves nothing to run. With `--parallel`, a request waits for what it `depends_on` and for the `extract` that sets a variable it uses; commands other than requests run alone, in their place. Under [TestPioneer](https://github.com/Jeffrey-Automations/TestPioneer), which sets `TEST_PIONEER_ARTIFACT_DIR`, a report asked for under a relative name (HTML, JSON, XML, JUnit, Markdown, Allure, badge) is written below that directory, so the workflow needs no `artifacts:` entry for it.
+
+### pytest Plugin
+
+Installing the package registers a pytest plugin (entry point `pytest11` → `je_api_testka.pytest_plugin.plugin`)
+that collects action files and adds three fixtures.
+
+**Action files as tests.** Every file whose name ends in `.apitestka.json` is one test. It fails with one line per
+failed action or request, and leaves no records or variables behind for the next test:
+
+```bash
+pytest tests/ --apitestka-env envs/dev.json     # runs tests/login.apitestka.json as the test "login"
+```
+
+`--apitestka-env` can be repeated; `apitestka_env` in the pytest ini file lists profiles to load every time.
+
+| Fixture | What it gives the test |
+|---|---|
+| `apitestka_record` | The global `test_record_instance`, cleared after the test |
+| `apitestka_clean_record` | Clears the global record before and after the test |
+| `apitestka_mock_server` | A fresh `FlaskMockServer` on `127.0.0.1` in a background thread; it takes its port from `unused_tcp_port_factory`, so it needs `pytest-asyncio` |
+
+```python
+from je_api_testka import test_api_method_requests
+
+
+def test_health(apitestka_record):
+    test_api_method_requests("get", "https://httpbin.org/get", result_check_dict={"status_code": 200})
+    assert not apitestka_record.error_record_list
+```
 
 ### Security Probes
 
@@ -457,6 +618,17 @@ probe_rate_limit("https://api/x", burst=20)
 probe_ssrf("https://api/fetch", parameter="url")
 run_pip_audit()                                      # delegates to pip-audit
 ```
+
+`fetch_oauth2_token(token_url, client_id, client_secret)` gets an OAuth 2.0 token (`client_credentials` unless
+`grant` names another one). In an action file, keep it with `extract` and use it in the next request:
+
+```json
+["AT_fetch_oauth2_token", {"token_url": "{{auth}}/token", "client_id": "app", "client_secret": "{{secret}}",
+                           "extract": {"token": "result.access_token"}}],
+["AT_test_api_method", {"http_method": "get", "test_url": "{{base}}/me", "headers": {"Authorization": "Bearer {{token}}"}}]
+```
+
+The token and the client secret are not logged, recorded or written to a cassette.
 
 ### OpenAPI Inference
 
@@ -616,7 +788,7 @@ Any other provider plugs in the same way: subclass `AIBackend` and implement `co
 ## MCP Server for Claude
 
 APITestka ships an [MCP](https://modelcontextprotocol.io/) server so Claude (and any other
-MCP-compatible client) can drive the framework. Eight tools are exposed:
+MCP-compatible client) can drive the framework. Eleven tools are exposed:
 
 | Tool | Purpose |
 |---|---|
@@ -626,6 +798,9 @@ MCP-compatible client) can drive the framework. Eight tools are exposed:
 | `apitestka_har_import` | HAR file → action list |
 | `apitestka_render_markdown` | Markdown report from current records |
 | `apitestka_records_to_openapi` | Reconstruct an OpenAPI document from the record or saved reports (`report_paths`) |
+| `apitestka_check_spec` | Check the records against an OpenAPI document: drift, undocumented requests, coverage |
+| `apitestka_verify_contract` | Replay a consumer contract against a running provider |
+| `apitestka_compare_contract` | Compare a consumer contract with an OpenAPI document, without running the provider |
 | `apitestka_clear_records` | Wipe the test record |
 | `apitestka_get_records` | Return successes / failures |
 
@@ -636,7 +811,7 @@ pip install 'je_api_testka[mcp]'
 apitestka-mcp        # or: apitestka mcp / python -m je_api_testka.mcp_server
 ```
 
-Claude Code config (`~/.claude/mcp.json`):
+Claude Code project config (`.mcp.json` in the project root), or `claude mcp add apitestka -- apitestka-mcp`:
 
 ```json
 {
@@ -663,11 +838,12 @@ je_api_testka/
 ├── data/                    # VariableStore, templates, faker, env profiles
 ├── diff/                    # Response diff / contract drift / SLA
 ├── graphql_wrapper/         # GraphQL helper
+├── grpc_wrapper/            # gRPC client
 ├── gui/                     # Optional PySide6 GUI + headless models
 ├── httpx_wrapper/           # httpx sync + async wrapper
 ├── integrations/            # Notifications, PR comments, importers
 ├── mcp_server/              # Claude / MCP server
-├── pytest_plugin/           # pytest fixtures
+├── pytest_plugin/           # pytest fixtures, action files as tests
 ├── requests_wrapper/        # requests wrapper
 ├── runner/                  # Parallel runner, tag filter, dependency runner
 ├── security/                # Auth helpers, fuzz, header / CORS / SSRF / rate-limit / CVE
@@ -719,6 +895,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Every commit must ship with unit tests
 ---
 
 ## Security
+
+The log (`~/.je_api_testka/logs/APITestka.log`, or `APITESTKA_LOG_FILE`) names commands, methods, URLs and
+errors. Header values, bodies, cookies and variable values are never written to it, and passwords, tokens and
+API keys inside a URL are masked. Saved reports do contain what was sent and received.
 
 Report vulnerabilities privately. The policy, supported versions, and operator notes are in [SECURITY.md](SECURITY.md).
 

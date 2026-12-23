@@ -45,3 +45,18 @@ Dependency-aware 排序
        ["AT_login",  {"id": "login"}],
        ["AT_query",  {"id": "query", "depends_on": ["login"]}],
    ])
+
+資料列
+------
+
+``AT_for_each_row`` 會對 ``.csv``、``.tsv``、``.json`` 檔或內嵌 ``rows`` 清單的每一列執行一次 actions。該列執行期間
+欄位就是變數,並蓋過同名的共用變數。CSV 的值都是文字。某一列失敗不會中止下一列;完全沒有資料列則是錯誤。
+
+.. code-block:: json
+
+   ["AT_for_each_row", {"data_file": "users.csv", "actions": [
+     ["AT_test_api_method", {"http_method": "get", "test_url": "{{base}}/users/{{id}}",
+                             "result_check_dict": {"json.name": "{{name}}"}}]
+   ]}]
+
+Python 的寫法是 ``je_api_testka.runner`` 的 ``run_for_each_row(actions, data_file="users.csv")``。

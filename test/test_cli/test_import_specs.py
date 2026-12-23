@@ -5,6 +5,7 @@ import json
 
 import pytest
 
+from je_api_testka.cli.cli_main import main
 from je_api_testka.cli.import_specs import (
     convert_openapi,
     convert_postman,
@@ -61,3 +62,43 @@ def test_convert_spec_file_unsupported_format(tmp_path):
     target.write_text(json.dumps({}), encoding="utf-8")
     with pytest.raises(APITesterException):
         convert_spec_file(str(target), spec_format="raml")
+
+
+def _shop_spec():
+    return {
+        "servers": [{"url": "https://{region}.api.invalid/v1/", "variables": {"region": {"default": "eu"}}}],
+        "paths": {
+            "/items/{id}": {
+                "parameters": [{"name": "id", "in": "path", "required": True, "schema": {"type": "integer"}}],
+                "put": {
+                    "parameters": [
+                        {"name": "dry", "in": "query", "required": True, "schema": {"type": "boolean"}},
+                        {"name": "note", "in": "query", "schema": {"type": "string"}},
+                        {"name": "X-Tenant", "in": "header", "required": True, "example": 7},
+                        {"name": "Authorization", "in": "header", "required": True, "example": "x"},
+                    ],
+                    "requestBody": {"content": {"application/json": {"schema": {
+                        "type": "object", "properties": {"name": {"type": "string", "example": "pen"}}}}}},
+                    "responses": {"202": {"description": "ok"}, "404": {"description": "no"}},
+                },
+            },
+        },
+    }
+
+
+def test_convert_openapi_fills_parameters_body_and_expected_status():
+    assert convert_openapi(_shop_spec()) == [["AT_test_api_method", {
+        "http_method": "put", "test_url": "https://eu.api.invalid/v1/items/1", "headers": {"X-Tenant": "7"},
+        "json": {"name": "pen"}, "result_check_dict": {"status_code": 202}, "params": {"dry": True}}]]
+
+
+def test_convert_openapi_without_servers_or_with_an_empty_path_item():
+    assert convert_openapi({"paths": {"/a": None, "/b": {"get": {}}}})[0][1]["test_url"] == "/b"
+
+
+def test_the_import_command_takes_a_base_url(tmp_path):
+    source, target = tmp_path / "openapi.json", tmp_path / "actions.json"
+    source.write_text(json.dumps(_shop_spec()), encoding="utf-8")
+    assert main(["import", str(source), str(target), "--base-url", "{{base}}/"]) == 0
+    [action] = json.loads(target.read_text(encoding="utf-8"))
+    assert action[1]["test_url"] == "{{base}}/items/1"

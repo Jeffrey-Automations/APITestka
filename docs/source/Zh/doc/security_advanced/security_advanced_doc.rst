@@ -19,6 +19,39 @@ Auth helper
    build_jwt({"sub": "alice"}, "secret")            # 需要 PyJWT
    aws_sigv4_headers("GET", url, "us-east-1", "s3", access_key, secret_key)
 
+OAuth 2.0
+---------
+
+``fetch_oauth2_token``（``AT_fetch_oauth2_token``）向 token 端點取得 token，並回傳端點的回應：
+
+.. code-block:: python
+
+   from je_api_testka.security import fetch_oauth2_token
+
+   answer = fetch_oauth2_token("https://auth.example.invalid/token", "app", client_secret, {"scope": "read"})
+   headers = {"Authorization": f"Bearer {answer['access_token']}"}
+
+* ``grant`` 是該授權方式的表單欄位。沒有 ``grant_type`` 時是 ``client_credentials``；其他方式請用
+  ``{"grant_type": "password", "username": ..., "password": ...}`` 或
+  ``{"grant_type": "refresh_token", "refresh_token": ...}``。
+* ``auth_style`` 是 ``basic``\ （憑證放在 ``Authorization`` 標頭，預設）或 ``body``\ （放在表單）。
+  public client 請省略 ``client_secret``。
+* 不會跟隨重新導向。回應裡沒有 token 時會拋出例外，內容是端點的 ``error`` 與 ``error_description``。
+
+在 action 檔裡，``extract`` 會把 token 留給後面的請求：
+
+.. code-block:: json
+
+   [
+     ["AT_fetch_oauth2_token", {"token_url": "{{auth}}/token", "client_id": "app", "client_secret": "{{secret}}",
+                                "extract": {"token": "result.access_token"}}],
+     ["AT_test_api_method", {"http_method": "get", "test_url": "{{base}}/me",
+                             "headers": {"Authorization": "Bearer {{token}}"}}]
+   ]
+
+token 與 client secret 不會寫進日誌、測試紀錄或 cassette。cassette 只重播時（``replay`` 模式）不會去取 token，
+而是回傳佔位文字；``auto`` 與 ``record`` 每次執行都會取一次。
+
 Header scan
 -----------
 

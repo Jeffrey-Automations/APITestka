@@ -1,4 +1,6 @@
 collect_ignore_glob = ["je_api_testka/*"]
+# Runs pytest inside a test, for the tests of the pytest plugin.
+pytest_plugins = ["pytester"]
 
 
 def pytest_collection_modifyitems(config, items):

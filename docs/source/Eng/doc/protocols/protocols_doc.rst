@@ -3,7 +3,7 @@ Extra Protocol Backends
 ============================
 
 In addition to the stock ``requests`` and ``httpx`` HTTP backends, APITestka
-ships three lightweight wrappers for common modern protocols.
+ships four lightweight wrappers for common modern protocols.
 
 WebSocket (optional)
 ---------------------
@@ -59,3 +59,40 @@ Thin wrapper that builds the JSON body and forwards to the httpx wrappers.
        query="query Get($id: ID!) { user(id: $id) { id name } }",
        variables={"id": "42"},
    )
+
+gRPC
+----
+
+``test_api_method_grpc`` (``AT_test_api_method_grpc``) calls a unary or server-streaming method by its path, without
+generated code. It needs the ``grpc`` extra.
+
+.. code-block:: python
+
+   from je_api_testka import test_api_method_grpc
+
+   test_api_method_grpc(
+       "localhost:50051", "shop.Catalog/Get", {"sku": "a"},
+       metadata={"authorization": f"Bearer {token}"},
+       result_check_dict={"status_code": "OK", "json.stock": {"$gt": 0}},
+       options={"descriptor_set": "shop.binpb"},
+   )
+
+.. code-block:: bash
+
+   protoc --include_imports --descriptor_set_out=shop.binpb shop.proto
+
+* With ``descriptor_set``, ``message`` is a JSON object that has to fit the request message, and ``json`` in the
+  record is the response with the field names of the ``.proto`` file, defaults included. 64-bit integers are strings,
+  as in protobuf's JSON mapping.
+* Without one, ``bytes`` are sent unchanged, text as UTF-8 and any other value as JSON; a response is read as JSON or
+  text. ``GrpcStubServer`` answers this way.
+* A stream gives a list in ``json``. A descriptor set says which methods stream; without one set ``"stream": true``.
+  Methods that take a stream of requests are not supported.
+* ``tls`` uses the system's certificates, ``ca_file`` another authority, ``client_cert`` and ``client_key`` a client
+  certificate. Without them the connection is not encrypted.
+* ``status_code`` is the name of the status. Any status but ``OK``, ``UNAVAILABLE`` and ``DEADLINE_EXCEEDED``
+  included, fails the call unless ``result_check_dict`` names it, as in ``{"status_code": "NOT_FOUND"}``.
+* ``headers`` and ``trailers`` hold the response metadata; a binary value (``-bin``) is base64 text there.
+
+``timeout`` is for the whole call. gRPC resolves host names itself, so a DNS override does not apply, and neither do
+cassettes and tracing.

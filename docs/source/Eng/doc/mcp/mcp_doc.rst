@@ -49,10 +49,19 @@ Tools exposed
      - Markdown report of the current test record
    * - ``apitestka_records_to_openapi``
      - Reconstruct an OpenAPI 3.x document from the record or saved JSON reports (``report_paths``)
+   * - ``apitestka_check_spec``
+     - Check the record or saved reports against an OpenAPI document (``spec_path``, ``min_coverage``)
+   * - ``apitestka_verify_contract``
+     - Replay a consumer contract against a running provider (``contract_path``, ``base_url``)
+   * - ``apitestka_compare_contract``
+     - Compare a consumer contract with an OpenAPI document (``contract_path``, ``openapi_path``)
    * - ``apitestka_clear_records``
      - Wipe success / failure records
    * - ``apitestka_get_records``
      - Return current success / failure records
+
+The three checking tools return the report as JSON. ``ok`` in it is ``false`` when the check fails; an ``error:``
+answer means that the check could not be made, for example because a file is missing.
 
 Claude Code configuration
 -------------------------

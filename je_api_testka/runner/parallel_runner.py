@@ -8,6 +8,7 @@ NOT for load testing (no scheduling, no ramp-up, no sustained throughput).
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextvars import copy_context
 from typing import Any, Callable, Dict, List
 
 from je_api_testka.runner.metadata import strip_runner_metadata
@@ -30,7 +31,8 @@ def run_actions_parallel(actions: List[list], max_workers: int = DEFAULT_MAX_WOR
     cleaned = [strip_runner_metadata(action) for action in actions]
     results: Dict[int, Any] = {}
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
-        futures = {pool.submit(runner, [action]): index for index, action in enumerate(cleaned)}
+        # Each worker sees what the caller's context holds: row variables, a held failure list, the run context.
+        futures = {pool.submit(copy_context().run, runner, [action]): index for index, action in enumerate(cleaned)}
         for future in as_completed(futures):
             index = futures[future]
             try:

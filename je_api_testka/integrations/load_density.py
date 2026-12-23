@@ -20,10 +20,11 @@ Running the result is :mod:`je_api_testka.integrations.load_density_runner`'s jo
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Iterable, List, Mapping, Sequence, Union
+from typing import Iterable, List, Mapping, Optional, Sequence, Union
 from urllib.parse import urlparse
 
 from je_api_testka.spec.records_to_openapi import decode_body
+from je_api_testka.utils.assert_result.matchers import is_operator_check
 from je_api_testka.utils.exception.exceptions import APITesterException
 
 REQUEST_COMMANDS = ("AT_test_api_method", "AT_test_api_method_httpx")
@@ -65,14 +66,24 @@ def _task_name(method: str, url: str) -> str:
     return f"{method.upper()} {urlparse(url).path or '/'}"
 
 
+def _expected_status(checks: object) -> Optional[int]:
+    """The one status the checks ask for; LoadDensity has no form of an operator check such as ``{"$lt": 300}``."""
+    if not isinstance(checks, Mapping) or "status_code" not in checks:
+        return None
+    expected = checks["status_code"]
+    if is_operator_check(expected):
+        expected = expected.get("$eq")
+    return None if expected is None else int(str(expected))
+
+
 def _task_from_kwargs(kwargs: Mapping[str, object]) -> dict:
     method = str(kwargs["http_method"]).lower()
     url = str(kwargs["test_url"])
     task: dict = {"method": method, "request_url": url, "name": _task_name(method, url)}
     task.update({key: kwargs[key] for key in COPIED_KEYS if kwargs.get(key) is not None})
-    checks = kwargs.get("result_check_dict")
-    if isinstance(checks, Mapping) and "status_code" in checks:
-        task["assertions"] = [{"type": "status_code", "value": int(str(checks["status_code"]))}]
+    status = _expected_status(kwargs.get("result_check_dict"))
+    if status is not None:
+        task["assertions"] = [{"type": "status_code", "value": status}]
     return task
 
 

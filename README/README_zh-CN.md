@@ -18,12 +18,14 @@ record-replay 代理、安全检测、并行执行 runner,以及给 Claude 用�
 ## 目录
 
 - [亮点](#亮点)
+- [要求](#要求)
 - [安装](#安装)
 - [快速开始](#快速开始)
 - [核心概念](#核心概念)
 - [功能总览](#功能总览)
   - [HTTP / 协议后端](#http--协议后端)
   - [数据层](#数据层)
+  - [Action 文件:变量、串接、重试与数据行](#action-文件变量串接重试与数据行)
   - [断言、Diff 与 SLA](#断言diff-与-sla)
   - [连接层](#连接层)
   - [模拟服务器](#模拟服务器)
@@ -31,6 +33,7 @@ record-replay 代理、安全检测、并行执行 runner,以及给 Claude 用�
   - [报告与可观测性](#报告与可观测性)
   - [生态集成](#生态集成)
   - [CLI / 开发体验](#cli--开发体验)
+  - [pytest 插件](#pytest-插件)
   - [安全检测](#安全检测)
   - [OpenAPI 反推](#openapi-反推)
   - [测试即规格回路](#测试即规格回路)
@@ -52,7 +55,7 @@ record-replay 代理、安全检测、并行执行 runner,以及给 Claude 用�
 
 | 类别 | 内容 |
 |---|---|
-| **后端** | `requests`(同步、session)、`httpx`(同步 + 异步、HTTP/2)、WebSocket、SSE、GraphQL |
+| **后端** | `requests`(同步、session)、`httpx`(同步 + 异步、HTTP/2)、WebSocket、SSE、GraphQL、gRPC |
 | **数据层** | 变量存储、`{{var}}` 模板、CSV/JSON 数据驱动、环境配置、假数据 |
 | **断言** | 字段断言、JSON Schema、JSONPath、Snapshot、结构化 diff、OpenAPI contract drift、响应时间 SLA |
 | **连接** | mTLS、代理、DNS override、VCR-style cassette 录制/回放 |
@@ -61,13 +64,21 @@ record-replay 代理、安全检测、并行执行 runner,以及给 Claude 用�
 | **报告** | HTML / JSON / XML / **JUnit / Allure / Markdown** / shields.io badge / SQLite 趋势库 / Run diff / 各端点延迟趋势与异常检测 |
 | **生态集成** | Slack / Teams / Discord webhook、GitHub PR comment、cURL & HAR 导入、OpenAPI / Postman 导入、LoadDensity 负载测试桥接 |
 | **CLI / DX** | 子命令式 CLI、REPL、终端摘要、Shell completion、Scaffold |
-| **安全** | Auth helper(Basic / Bearer / JWT / AWS SigV4)、Header / CORS / Rate limit / SSRF probe、pip-audit、Fuzz |
+| **安全** | Auth helper(Basic / Bearer / JWT / OAuth2 / AWS SigV4)、Header / CORS / Rate limit / SSRF probe、pip-audit、Fuzz |
 | **Spec 反推** | 测试记录 → OpenAPI、JSON Schema 推断、OpenAPI changelog、测试即规格回路(偏移、覆盖率、为缺口生成测试) |
 | **契约测试** | 从测试运行生成 Pact v2 消费者契约、提供端验证、与 OpenAPI 双向比较 |
 | **AI** | 可插拔后端,LLM 不可用时自动回退到确定性 fallback;附 Anthropic 参考实现 |
 | **MCP** | 一级支持 Claude Code,将框架作为 MCP 工具暴露 |
 | **GUI** | 可选 PySide6 GUI:每个功能一页的侧边栏、附历史与环境的请求构建器、浅色与深色主题、英 / 繁中 / 简中 / 日、嵌入 Swagger UI |
 | **跨平台** | Windows、macOS、Linux,Python 3.11–3.14 |
+
+---
+
+## 要求
+
+- Python 3.11 以上。CI 在 Ubuntu、macOS 与 Windows 上测试 3.11、3.12、3.13 与 3.14。
+- 依赖包会自动安装:`requests`、`Flask`、`httpx`、`defusedxml` 与 `je_action_core`。
+- 可选功能需要对应的 extras,见下方「安装」。
 
 ---
 
@@ -83,6 +94,7 @@ Optional extras(`pip install 'je_api_testka[<extra>]'`):
 |---|---|
 | `gui` | PySide6 GUI |
 | `websocket` | `websockets`,供 WebSocket wrapper 使用 |
+| `grpc` | `grpcio` 与 `protobuf` 给 gRPC 客户端与 gRPC stub server |
 | `schema` | `jsonschema` / `jsonpath-ng` 进阶断言 |
 | `security` | `pyjwt` / `botocore` 给 JWT / AWS SigV4 |
 | `otel` | `opentelemetry-api` / `opentelemetry-sdk` tracing hook |
@@ -126,19 +138,19 @@ apitestka run smoke.json
 ## 核心概念
 
 - **后端** — 所有 HTTP 调用通过 `requests_wrapper` / `httpx_wrapper` /
-  `websocket_wrapper` / `sse_wrapper` / `graphql_wrapper`,共用同一份记录格式。
+  `websocket_wrapper` / `sse_wrapper` / `graphql_wrapper` / `grpc_wrapper`,共用同一份记录格式。
 - **`test_record_instance`** — thread-safe 全局单例,捕获所有 request/response;
   报告、diff、badge、trend 都从这里读取。
 - **Executor** — `AT_*` 命名的命令对应到 Python 函数。JSON action list 驱动它,
   所有新功能都在这里注册,`apitestka run` 即可使用。
 - **包闸门** — `AT_add_package_to_executor` 会导入 Python 包,并把它的成员注册成命令,
-  所以只要 action 文件或 socket 客户端写得出 `os`、`subprocess`,就能执行任何东西。
-  `executor.allow_packages("name", …)` 列出可以加载的包(含子模块),
-  `executor.set_allow_arbitrary_packages(False)` 会在导入前拒绝其他包;这两个都不是
-  action 命令,所以 action 文件不能自己打开闸门。宿主程序设置闸门之前,任何包仍会加载,
-  但会发出 `DeprecationWarning`:之后的版本会默认拒绝清单以外的包。
-- **VariableStore** — thread-safe 的 key/value 存储。`{{var}}` placeholder
-  在 payload、URL、header、template 中均可解析。配 `AT_extract_and_store` 串接 request。
+  所以只要 action 文件或 socket 客户端写得出 `os`、`subprocess`,就能执行任何东西。闸门默认关闭:
+  只有执行者允许的包(含子模块)可以加载。允许的方式是 Python 里的
+  `executor.allow_packages("name", …)`、`apitestka run --allow-package name`,其他启动方式则用环境变量
+  `APITESTKA_ALLOWED_PACKAGES=name,other`。这些都不是 action 命令,所以 action 文件不能自己打开闸门;
+  `executor.set_allow_arbitrary_packages(True)` 会放行所有包。
+- **VariableStore** — thread-safe 的 key/value 存储。Action 文件的请求、auth 与断言 action 里的 `{{var}}`
+  会从这里填入,`extract` 则把响应的值存进来。在 Python 里请调用 `render_template(...)`。
 - **Optional dependencies** — 重型功能(WebSocket、JSON Schema、JWT、MCP)走 extras,
   未安装时调用会抛出友好提示。
 
@@ -174,6 +186,7 @@ records_json = run.to_json()
 | WebSocket | `test_api_method_websocket`、`test_api_method_websocket_async`(extra:`websocket`) |
 | SSE | `iter_sse_events`、`test_api_method_sse` |
 | GraphQL | `test_api_method_graphql`、`test_api_method_graphql_async` |
+| gRPC | `test_api_method_grpc`(extra:`grpc`) |
 
 ```python
 from je_api_testka import test_api_method_graphql
@@ -184,6 +197,20 @@ test_api_method_graphql(
     variables={"id": "42"},
 )
 ```
+
+```python
+from je_api_testka import test_api_method_grpc
+
+test_api_method_grpc(
+    "localhost:50051", "shop.Catalog/Get", {"sku": "a"},
+    result_check_dict={"status_code": "OK", "json.stock": {"$gt": 0}},
+    options={"descriptor_set": "shop.binpb"},     # protoc --include_imports --descriptor_set_out=shop.binpb shop.proto
+)
+```
+
+有 descriptor set 时,消息是 JSON 对象,会与 protobuf 互相转换;没有时以 JSON 或文字发送,与 `GrpcStubServer` 的响应相同。
+其他选项有 `stream`、`tls`、`ca_file`、`client_cert` 与 `client_key`。`OK` 以外的状态都算失败,除非 `status_code`
+指定了它。支持 unary 与 server-streaming 方法;action 文件的命令是 `AT_test_api_method_grpc`。
 
 ### 数据层
 
@@ -207,6 +234,48 @@ Executor 命令:`AT_set_variable`、`AT_get_variable`、`AT_clear_variables`、
 `AT_extract_and_store`、`AT_render_template`、`AT_fake_uuid`、`AT_fake_email`、
 `AT_fake_word`、`AT_load_env_profile`。
 
+环境配置文件的值写成 `{"$env": "API_TOKEN"}` 时会从该环境变量读取,所以配置文件可以提交而不含密钥。
+
+### Action 文件:变量、串接、重试与数据行
+
+```json
+{
+  "api_testka": [
+    ["AT_test_api_method", {
+      "http_method": "post", "test_url": "{{base}}/login",
+      "json": {"user": "{{user}}", "password": "{{password}}"},
+      "extract": {"token": "json.access_token"},
+      "retry": 3
+    }],
+    ["AT_for_each_row", {"data_file": "items.csv", "actions": [
+      ["AT_test_api_method", {
+        "http_method": "get", "test_url": "{{base}}/items/{{id}}",
+        "headers": {"Authorization": "Bearer {{token}}"},
+        "result_check_dict": {"status_code": 200, "json.name": "{{name}}"},
+        "tags": ["smoke"]
+      }]
+    ]}]
+  ]
+}
+```
+
+```bash
+apitestka run tests.json --env envs/dev.json --var user=ann --parallel 4 --report junit:junit.xml
+```
+
+| Action 上的选项 | 意义 |
+|---|---|
+| `{{name}}` | 在请求、auth、断言与 webhook 命令里用变量存储区的值填入。`{{user.id}}` 与 `{{items[0]}}` 可以深入变量内部。整个字符串只有一个 placeholder 时保留变量的类型。 |
+| `extract` | 从响应取值存成变量,路径写法和 `result_check_dict` 相同。非请求命令用 `result` 代表整个返回值。 |
+| `retry` | 尝试次数,或 `max_attempts`、`initial_delay_seconds`、`backoff_factor`、`max_delay_seconds`、`jitter`。只计入最后一次的结果。 |
+| `render_variables` | `false` 会原样发送 placeholder;`true` 让你自己的命令也填入变量。 |
+| `id`、`depends_on`、`tags` | 排序与挑选。 |
+
+变量未定义时该 action 会失败:请求不会发送,报告里看得到这笔失败,运行以状态 1 结束。请求或 `extract` 失败时,
+原本要设置的变量会被移除,之后的 action 不会用到旧值。模拟服务器与模板命令的 placeholder 保持原样。
+
+`AT_for_each_row` 会对 CSV、TSV、JSON 文件(`data_file`)或内嵌 `rows` 列表的每一行执行一次 actions,列就是变量。
+
 ### 断言、Diff 与 SLA
 
 ```python
@@ -225,6 +294,28 @@ assert_sla(records, ResponseSLA(max_ms=2000, p95_ms=1500))
 assert_sla(sla={"max_ms": 2000})   # 目前录下的运行;JSON:["AT_assert_sla", {"sla": {...}}]
 ```
 
+**`result_check_dict`。** key 可以是记录字段(`status_code`、`text`、`request_time_sec`…)、字段下的点分路径
+(`json.data.items[0].id`、`headers.Content-Type`、`cookies.session`),或对 JSON 内容的 JSONPath
+(`$.items[*].id`,需要 `schema` extra)。value 默认比较相等,也可以是一组必须全部成立的运算符:`$eq`、`$ne`、
+`$gt`、`$gte`、`$lt`、`$lte`、`$in`、`$not_in`、`$contains`、`$not_contains`、`$regex`、`$length`、`$type`、
+`$exists` 与 `$schema`(JSON Schema,需要 `schema` extra)。
+
+```json
+["AT_test_api_method", {
+  "http_method": "get", "test_url": "https://api.example.invalid/items",
+  "result_check_dict": {
+    "status_code": {"$in": [200, 206]},
+    "json.items[0].id": {"$type": "integer", "$gt": 0},
+    "$.items[*].name": {"$length": {"$gte": 1}},
+    "headers.Content-Type": {"$regex": "^application/json"},
+    "request_time_sec": {"$lt": 2}
+  }
+}]
+```
+
+**预期的错误响应。** 4xx 与 5xx 响应会算失败,除非 `result_check_dict` 指明预期这个 `status_code`;
+`{"status_code": 404, "json.error.code": "not_found"}` 可以像其他响应一样测试错误响应。
+
 ### 连接层
 
 ```python
@@ -241,6 +332,25 @@ with dns_override({"api.example.invalid": "127.0.0.1"}):
 
 cassette = Cassette("tape.json")  # 离线 replay-or-record
 ```
+
+**整次运行都套用。** 两者都可以直接开启,不必在 Python 里包住请求:
+
+```json
+["AT_use_cassette", {"file_path": "tape.json", "mode": "auto"}],
+["AT_set_dns_override", {"mapping": {"api.example.invalid": "127.0.0.1"}}]
+```
+
+```bash
+apitestka run tests/ --cassette tape.json --cassette-mode replay --dns api.example.invalid=127.0.0.1
+```
+
+`auto` 会用开始时 cassette 里已有的响应,其他的才发送并录下;`replay` 完全不使用网络;`record` 会全部重新发送。`requests`、
+`httpx` 与 GraphQL 的请求都会经过它,WebSocket、SSE 与 gRPC 不会。请求以 method、URL 与内容识别,所以每一种只保存
+最后一个响应:录制时,重试与轮询每次都会发送;重放时则直接得到最后的答案。请求标头不会保存,cookie 的值会被遮蔽,但 URL 与内容会原样保存,所以请用
+测试账号录制。`AT_stop_cassette` 与 `AT_clear_dns_override` 可以关闭。
+
+`cert`、`proxies`(单个 URL,或 scheme 对应 URL)与 `verify` 在 `requests` 和两种 `httpx` 后端的用法相同,
+可以来自 `ConnectionOptions`,也可以直接作为请求的关键字参数。
 
 ### 模拟服务器
 
@@ -367,6 +477,10 @@ with instrument_request("GET", "https://x.invalid"):
     test_api_method_requests("get", "https://x.invalid")
 ```
 
+设置 `APITESTKA_OTEL=1`(或运行 `AT_enable_tracing`)会让每个 HTTP 请求都有一个 span,含 method、URL 与状态码。
+span 会发送到现有的 tracer provider,例如用 `opentelemetry-instrument apitestka run` 启动时;没有 provider 时,
+`APITESTKA_OTEL=console` 或 `otlp` 会建立对应的 exporter。
+
 ### 生态集成
 
 ```python
@@ -411,13 +525,21 @@ JSON action:`AT_write_load_test` 写出 LoadDensity 文件;`AT_run_load_test` �
                       "thresholds": {"max_failure_rate": 0.01, "max_p95_ms": 500}}]
 ```
 
+**Socket 服务器。** `start_apitestka_socket_server()` 会执行任何能连上的人发来的 action。设置
+`APITESTKA_SOCKET_TOKEN`(或传入 `secret=`)后,每个请求的第一行都必须是 `AUTH <secret>`。连接没有加密,
+所以请让服务器留在 `localhost` 或可信任的网络。
+
 ### CLI / 开发体验
 
 ```bash
 apitestka run actions.json              # 也可指定目录
+apitestka run tests/ --env envs/dev.json --var user=ann           # 先加载配置文件的变量,再逐一覆盖
+apitestka run tests/ --tag smoke --parallel 8                     # 挑选 action,连同它们的依赖项
+apitestka run tests/ --report junit:junit.xml --report html:run   # html、json、xml、junit、markdown 或 allure
+apitestka run tests/ --allow-package my_helpers                   # 见核心概念的包闸门
 apitestka create my_project
 apitestka mock --port 9000
-apitestka import openapi.json out.json --format openapi
+apitestka import openapi.json out.json --base-url '{{base}}'    # 含示例参数、内容与预期状态码
 apitestka repl                          # JSON action REPL
 apitestka summary                       # ANSI 彩色摘要
 apitestka scaffold https://api/x out.json
@@ -432,7 +554,36 @@ apitestka trend check                                                           
 apitestka spec check openapi.json --run tests/ --min-coverage 0.8               # 见测试即规格回路
 ```
 
-`python -m je_api_testka -e/-d/--execute_str` 与 `apitestka run` 在有动作抛出异常、或有请求被记录为失败时，会以状态 1 结束；其余动作仍会先执行完。由 [TestPioneer](https://github.com/Jeffrey-Automations/TestPioneer) 启动时（它会设置 `TEST_PIONEER_ARTIFACT_DIR`），以相对名称要求的报告（HTML、JSON、XML、JUnit、Markdown、Allure、badge）会写到该目录底下，因此流程不必再为它写 `artifacts:`。
+`python -m je_api_testka -e/-d/--execute_str` 与 `apitestka run` 在有动作抛出异常、或有请求被记录为失败时，会以状态 1 结束；其余动作仍会先执行完。`apitestka run` 还会把每笔失败列在 stderr；路径、配置文件或标签导致没有东西可运行时，以状态 2 结束。使用 `--parallel` 时，请求会等待它 `depends_on` 的动作，以及用 `extract` 设置它所用变量的请求；请求以外的命令会在原本的位置单独运行。由 [TestPioneer](https://github.com/Jeffrey-Automations/TestPioneer) 启动时（它会设置 `TEST_PIONEER_ARTIFACT_DIR`），以相对名称要求的报告（HTML、JSON、XML、JUnit、Markdown、Allure、badge）会写到该目录底下，因此流程不必再为它写 `artifacts:`。
+
+### pytest 插件
+
+安装包时会注册一个 pytest 插件(entry point `pytest11` → `je_api_testka.pytest_plugin.plugin`),
+它会收集 action 文件,并提供三个 fixture。
+
+**把 action 文件当成测试。** 文件名以 `.apitestka.json` 结尾的每个文件都是一个测试。失败时每个失败的 action 或请求各列
+一行,而且不会把记录或变量留给下一个测试:
+
+```bash
+pytest tests/ --apitestka-env envs/dev.json     # runs tests/login.apitestka.json as the test "login"
+```
+
+`--apitestka-env` 可以重复;pytest ini 文件的 `apitestka_env` 列出每次都要加载的配置文件。
+
+| Fixture | 测试得到什么 |
+|---|---|
+| `apitestka_record` | 全局的 `test_record_instance`,测试后清空 |
+| `apitestka_clean_record` | 在测试前后都清空全局记录 |
+| `apitestka_mock_server` | 在后台线程、`127.0.0.1` 上的全新 `FlaskMockServer`;端口来自 `unused_tcp_port_factory`,所以需要 `pytest-asyncio` |
+
+```python
+from je_api_testka import test_api_method_requests
+
+
+def test_health(apitestka_record):
+    test_api_method_requests("get", "https://httpbin.org/get", result_check_dict={"status_code": 200})
+    assert not apitestka_record.error_record_list
+```
 
 ### 安全检测
 
@@ -449,6 +600,17 @@ probe_rate_limit("https://api/x", burst=20)
 probe_ssrf("https://api/fetch", parameter="url")
 run_pip_audit()
 ```
+
+`fetch_oauth2_token(token_url, client_id, client_secret)` 会获取 OAuth 2.0 token(`grant` 没有指定时是
+`client_credentials`)。在 action 文件里用 `extract` 留下它,下一个请求就能使用:
+
+```json
+["AT_fetch_oauth2_token", {"token_url": "{{auth}}/token", "client_id": "app", "client_secret": "{{secret}}",
+                           "extract": {"token": "result.access_token"}}],
+["AT_test_api_method", {"http_method": "get", "test_url": "{{base}}/me", "headers": {"Authorization": "Bearer {{token}}"}}]
+```
+
+token 与 client secret 不会写进日志、测试记录或 cassette。
 
 ### OpenAPI 反推
 
@@ -593,7 +755,7 @@ APITESTKA_AI_BACKEND=anthropic apitestka mcp            # any entry point, no co
 ## Claude 的 MCP Server
 
 APITestka 内置 [MCP](https://modelcontextprotocol.io/) server,Claude 等
-MCP-compatible client 可以直接驱动本框架。共暴露八个工具:
+MCP-compatible client 可以直接驱动本框架。共暴露十一个工具:
 
 | Tool | 用途 |
 |---|---|
@@ -603,6 +765,9 @@ MCP-compatible client 可以直接驱动本框架。共暴露八个工具:
 | `apitestka_har_import` | HAR 文件 → action list |
 | `apitestka_render_markdown` | 从当前记录生成 Markdown 报告 |
 | `apitestka_records_to_openapi` | 从测试记录或保存的报告(`report_paths`)反推 OpenAPI 文档 |
+| `apitestka_check_spec` | 用 OpenAPI 文档检查记录:不符之处、文档没有的请求、覆盖率 |
+| `apitestka_verify_contract` | 对运行中的 provider 重放 consumer 契约 |
+| `apitestka_compare_contract` | 不运行 provider,直接比对 consumer 契约与 OpenAPI 文档 |
 | `apitestka_clear_records` | 清空测试记录 |
 | `apitestka_get_records` | 拿当前的成功 / 失败记录 |
 
@@ -640,11 +805,12 @@ je_api_testka/
 ├── data/                    # VariableStore、template、faker、env profile
 ├── diff/                    # Response diff / contract drift / SLA
 ├── graphql_wrapper/         # GraphQL helper
+├── grpc_wrapper/            # gRPC 客户端
 ├── gui/                     # 可选 PySide6 GUI + headless model
 ├── httpx_wrapper/           # httpx 同步 + 异步 wrapper
 ├── integrations/            # 通知、PR comment、导入器
 ├── mcp_server/              # Claude / MCP server
-├── pytest_plugin/           # pytest fixtures
+├── pytest_plugin/           # pytest fixtures、把 action 文件当测试
 ├── requests_wrapper/        # requests wrapper
 ├── runner/                  # Parallel / tag / dependency runner
 ├── security/                # Auth、fuzz、header / CORS / SSRF / rate limit / CVE
@@ -696,6 +862,9 @@ GUI widget 测试以 offscreen 模式运行(`QT_QPA_PLATFORM=offscreen`)。Linux
 ---
 
 ## 安全
+
+日志(`~/.je_api_testka/logs/APITestka.log`,或 `APITESTKA_LOG_FILE` 指定的文件)只记录命令、方法、URL 与错误。
+标头值、内容、cookie 与变量值都不会写入,URL 里的密码、token 与 API key 会被遮蔽。保存的报告则会包含发送与收到的内容。
 
 请私下报告漏洞。政策、支持版本与操作者注意事项见 [SECURITY.md](../SECURITY.md)。
 

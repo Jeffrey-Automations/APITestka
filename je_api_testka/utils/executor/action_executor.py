@@ -1,3 +1,4 @@
+from dataclasses import replace
 from typing import Any, List, Optional
 
 from je_action_core import (
@@ -7,7 +8,6 @@ from je_action_core import (
     CommandRegistry,
     ExecutorSettings,
     LegacyActionParser,
-    LoggingReporter,
 )
 
 from je_api_testka import test_api_method_httpx
@@ -16,6 +16,8 @@ from je_api_testka.ai.failure_classifier import classify_failures
 from je_api_testka.ai.fake_data_generator import generate_fake_payload
 from je_api_testka.ai.test_generator import generate_tests_from_openapi
 from je_api_testka.connection.cassette import Cassette, CassetteRecord
+from je_api_testka.connection.cassette_session import stop_cassette, use_cassette
+from je_api_testka.connection.dns_override import clear_dns_override, set_dns_override
 from je_api_testka.contract.commands import check_contract_against_openapi, verify_contract, write_contract
 from je_api_testka.data.env_profile import load_env_profile
 from je_api_testka.data.faker_helpers import fake_email, fake_uuid, fake_word
@@ -25,6 +27,7 @@ from je_api_testka.diff.contract_diff import diff_openapi_specs
 from je_api_testka.diff.response_diff import diff_payloads
 from je_api_testka.diff.sla_check import assert_sla
 from je_api_testka.graphql_wrapper.graphql_method import test_api_method_graphql
+from je_api_testka.grpc_wrapper.grpc_method import test_api_method_grpc
 from je_api_testka.httpx_wrapper.async_httpx_method import delegate_async_httpx
 from je_api_testka.integrations.curl_import import curl_to_action
 from je_api_testka.integrations.github_pr_comment import post_pr_comment
@@ -32,6 +35,7 @@ from je_api_testka.integrations.har_import import convert_har
 from je_api_testka.integrations.load_density_commands import run_load_test_from, write_load_test
 from je_api_testka.integrations.notify import notify_via_webhook
 from je_api_testka.requests_wrapper.request_method import test_api_method_requests
+from je_api_testka.runner.data_driven import run_for_each_row
 from je_api_testka.runner.dependency_runner import order_actions
 from je_api_testka.runner.metadata import strip_runner_metadata
 from je_api_testka.runner.parallel_runner import run_actions_parallel
@@ -46,6 +50,7 @@ from je_api_testka.security.cors_check import cors_preflight
 from je_api_testka.security.cve_check import run_pip_audit
 from je_api_testka.security.fuzz import fuzz_string_inputs
 from je_api_testka.security.header_scan import scan_security_headers
+from je_api_testka.security.oauth2 import fetch_oauth2_token
 from je_api_testka.security.rate_limit_probe import probe_rate_limit
 from je_api_testka.security.ssrf_check import probe_ssrf
 from je_api_testka.spec.openapi_changelog import openapi_changelog
@@ -62,6 +67,8 @@ from je_api_testka.utils.exception.exception_tags import (
     executor_list_error,
 )
 from je_api_testka.utils.exception.exceptions import APIAddCommandException, APITesterExecuteException
+from je_api_testka.utils.executor.action_reporter import ActionLogReporter
+from je_api_testka.utils.executor.action_step import ActionStep, read_step, rendered_arguments, run_step
 from je_api_testka.utils.generate_report.allure_report import generate_allure_report
 from je_api_testka.utils.generate_report.badge import generate_badge
 from je_api_testka.utils.generate_report.html_report_generate import generate_html, generate_html_report
@@ -88,6 +95,7 @@ from je_api_testka.utils.mock_server.protocol_mocks import (
     stop_websocket_mock,
     websocket_mock_received,
 )
+from je_api_testka.utils.observability.otel_hooks import disable_tracing, enable_tracing
 from je_api_testka.utils.package_manager.package_manager_class import package_manager
 from je_api_testka.websocket_wrapper.websocket_method import test_api_method_websocket
 
@@ -114,16 +122,19 @@ def _detect_latency_anomalies(db_path: str = DEFAULT_TREND_DB, policy: Optional[
     return [verdict.to_dict() for verdict in detect_latency_anomalies(db_path, policy)]
 
 
+def _render_template(payload: Any, strict: bool = True) -> Any:
+    """:func:`render_template` for action files, where a missing variable fails the action unless told otherwise."""
+    return render_template(payload, strict=strict)
+
+
 # The action list key and the error texts; the dispatch itself is je_action_core's (workspace L-6).
 ACTION_LIST_KEY: str = "api_testka"
 _SETTINGS = ExecutorSettings(
     rules=ActionListRules(ACTION_LIST_KEY, error=APITesterExecuteException, missing_message=executor_list_error,
                           not_list_message=executor_list_error, empty_message=executor_list_error),
     parser=LegacyActionParser(error=APITesterExecuteException, message=executor_data_error),
-    reporter=LoggingReporter(apitestka_logger),
+    reporter=ActionLogReporter(),
     read_json=read_action_json,
-    # Runner metadata (id, depends_on, tags) orders and filters actions; the command never sees it.
-    prepare=strip_runner_metadata,
 )
 
 
@@ -136,7 +147,7 @@ class Executor(ActionExecutor):
     """The ``AT_*`` commands over je_action_core's executor: ``[name]``, ``[name, {kwargs}]``, ``[name, [args]]``."""
 
     def __init__(self) -> None:
-        super().__init__(_SETTINGS, _registry())
+        super().__init__(replace(_SETTINGS, prepare=self._prepare), _registry())
         # 初始化 Executor，建立事件字典
         # Initialize Executor and build event dictionary
         self.event_dict = {
@@ -165,7 +176,7 @@ class Executor(ActionExecutor):
             "AT_get_variable": variable_store.get,
             "AT_clear_variables": variable_store.clear,
             "AT_extract_and_store": extract_and_store,
-            "AT_render_template": render_template,
+            "AT_render_template": _render_template,
             # 假資料 / Fake data
             "AT_fake_uuid": fake_uuid,
             "AT_fake_email": fake_email,
@@ -179,6 +190,13 @@ class Executor(ActionExecutor):
             # Cassette
             "AT_cassette_lookup": _cassette_lookup,
             "AT_cassette_record": _cassette_record,
+            "AT_use_cassette": use_cassette,
+            "AT_stop_cassette": stop_cassette,
+            # DNS override / Tracing
+            "AT_set_dns_override": set_dns_override,
+            "AT_clear_dns_override": clear_dns_override,
+            "AT_enable_tracing": enable_tracing,
+            "AT_disable_tracing": disable_tracing,
             # Markdown / Run diff / Badge / Trend
             "AT_render_markdown": render_markdown,
             "AT_generate_markdown_report": generate_markdown_report,
@@ -222,6 +240,7 @@ class Executor(ActionExecutor):
             # that the executor would not await).
             "AT_test_api_method_websocket": test_api_method_websocket,
             "AT_test_api_method_sse": test_api_method_sse,
+            "AT_test_api_method_grpc": test_api_method_grpc,
             "AT_test_api_method_graphql": test_api_method_graphql,
             # Schema / JSONPath / snapshot assertions
             "AT_check_json_schema": check_json_schema,
@@ -231,6 +250,7 @@ class Executor(ActionExecutor):
             "AT_basic_auth_header": basic_auth_header,
             "AT_bearer_token_header": bearer_token_header,
             "AT_build_jwt": build_jwt,
+            "AT_fetch_oauth2_token": fetch_oauth2_token,
             "AT_aws_sigv4_headers": aws_sigv4_headers,
             # Security scans
             "AT_scan_security_headers": scan_security_headers,
@@ -253,10 +273,29 @@ class Executor(ActionExecutor):
             "AT_run_actions_parallel": run_actions_parallel,
             "AT_filter_actions_by_tag": filter_actions_by_tag,
             "AT_order_actions": order_actions,
+            "AT_for_each_row": run_for_each_row,
             # JUnit / Allure reports
             "AT_generate_junit_report": generate_junit_report,
             "AT_generate_allure_report": generate_allure_report,
         }
+
+    def _step(self, action: Any) -> ActionStep:
+        """The action's options and arguments, without the runner metadata (id, depends_on, tags)."""
+        return read_step(strip_runner_metadata(action), self.registry.resolve(action[0]))
+
+    def _prepare(self, action: Any) -> Any:
+        """What the command gets: no metadata, no step options, variables filled in."""
+        step = self._step(action)
+        if step.arguments is None:
+            return action
+        return [step.name, rendered_arguments(step), *action[2:]]
+
+    def attempt(self, action: Any) -> Any:
+        """Run one action with its ``retry`` and ``extract`` options (see :mod:`action_step`)."""
+        step = self._step(action)
+        if not step.needs_care:
+            return super().attempt(action)
+        return run_step(step, lambda: super(Executor, self).attempt(action))
 
     @staticmethod
     def set_allow_arbitrary_packages(enabled: bool) -> None:
@@ -264,8 +303,7 @@ class Executor(ActionExecutor):
         允許或拒絕載入允許清單以外的套件（``AT_add_package_to_executor``）
         Allow (True) or refuse (False) ``AT_add_package_to_executor`` and
         ``AT_add_package_to_callback_executor`` for packages outside the allowlist. Python only,
-        never an action command, so an action file cannot open its own gate. Until it is called,
-        any package loads with a ``DeprecationWarning``.
+        never an action command, so an action file cannot open its own gate. Refused by default.
         """
         package_manager.set_allow_arbitrary_packages(enabled)
 
@@ -292,7 +330,7 @@ def add_command_to_executor(command_dict: dict) -> None:
     :param command_dict: 命令字典 (名稱: 函式)
                          Command dictionary (name: function)
     """
-    apitestka_logger.info(f"action_executor.py add_command_to_executor command_dict: {command_dict}")
+    apitestka_logger.info(f"action_executor.py add_command_to_executor commands: {sorted(command_dict)}")
     executor.add_command_to_executor(command_dict)
 
 
@@ -301,7 +339,7 @@ def execute_action(action_list: list) -> Any:
     對外提供的執行事件介面
     Public interface to execute actions
     """
-    apitestka_logger.info(f"action_executor.py execute_action action_list: {action_list}")
+    apitestka_logger.info("action_executor.py execute_action")
     return executor.execute_action(action_list)
 
 

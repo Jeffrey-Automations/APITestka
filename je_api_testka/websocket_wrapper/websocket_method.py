@@ -11,6 +11,7 @@ from typing import Iterable, List, Optional
 
 from je_api_testka.utils.exception.exceptions import APITesterException
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
+from je_api_testka.utils.logging.redaction import describe_error, scrub
 from je_api_testka.utils.test_record.test_record_class import test_record_instance
 
 DEFAULT_WS_TIMEOUT_SECONDS: float = 10.0
@@ -61,7 +62,7 @@ def test_api_method_websocket_async(
     :param record_request_info: When True, push the result into ``test_record_instance``.
     """
     apitestka_logger.info(
-        f"websocket_method test_api_method_websocket_async url: {url} "
+        f"websocket_method test_api_method_websocket_async url: {scrub(url)} "
         f"expected_replies: {expected_replies} timeout: {timeout}"
     )
     payloads = list(messages or [])
@@ -69,8 +70,8 @@ def test_api_method_websocket_async(
     try:
         received = asyncio.run(_async_send_recv(url, payloads, expected_replies, timeout))
     except Exception as error:
-        apitestka_logger.error(f"websocket_method async failed: {repr(error)}")
-        test_record_instance.error_record_list.append([
+        apitestka_logger.error(f"websocket_method async failed: {describe_error(error)}")
+        test_record_instance.add_failure([
             {"url": url, "messages": payloads, "expected_replies": expected_replies},
             repr(error),
         ])

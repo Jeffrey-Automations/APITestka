@@ -76,7 +76,7 @@ class RequestSpec:
 
 
 def _render(value: Any) -> Any:
-    return None if value is None else render_template(value, store=variable_store)
+    return None if value is None else render_template(value, store=variable_store, strict=True)
 
 
 def _request_kwargs(spec: RequestSpec) -> Dict[str, Any]:
@@ -100,8 +100,9 @@ def _call_backend(spec: RequestSpec, url: str, kwargs: Dict[str, Any]) -> Any:
     if spec.backend == "requests":
         return test_api_method_requests(soap=spec.soap, verify=spec.verify,
                                         allow_redirects=spec.allow_redirects, **common)
+    common.update(verify=spec.verify, follow_redirects=spec.allow_redirects)
     if spec.backend == "httpx":
-        return test_api_method_httpx(verify=spec.verify, **common)
+        return test_api_method_httpx(**common)
     if spec.backend == "httpx_async":
         return asyncio.run(test_api_method_httpx_async(**common))
     raise APITesterException(f"unknown backend {spec.backend!r}; expected one of {BACKENDS}")

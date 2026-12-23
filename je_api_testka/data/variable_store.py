@@ -7,35 +7,62 @@ response, store under a name, then template into later requests via ``{{name}}``
 from __future__ import annotations
 
 import threading
-from typing import Any, Dict, Optional
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Any, Dict, Iterator, List, Mapping, Optional, Tuple
 
 
 class VariableStore:
-    """A globally accessible, thread-safe key/value mapping."""
+    """
+    A globally accessible, thread-safe key/value mapping.
+
+    :meth:`scope` lays extra variables over it for one block (a row of a data-driven run). Only
+    the code running in that block, and the threads it starts through the parallel runner, see them.
+    """
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
         self._values: Dict[str, Any] = {}
+        self._scopes: ContextVar[Tuple[Dict[str, Any], ...]] = ContextVar("apitestka_variable_scopes", default=())
+
+    def _layers(self) -> List[Dict[str, Any]]:
+        """The visible mappings, innermost scope first and the shared values last."""
+        return [*reversed(self._scopes.get()), self._values]
+
+    @contextmanager
+    def scope(self, values: Mapping[str, Any]) -> Iterator[None]:
+        """Make ``values`` visible inside the block; they hide shared variables of the same name."""
+        token = self._scopes.set((*self._scopes.get(), dict(values)))
+        try:
+            yield
+        finally:
+            self._scopes.reset(token)
 
     def set(self, name: str, value: Any) -> None:
         with self._lock:
-            self._values[name] = value
+            holder = next((layer for layer in self._layers() if name in layer), self._values)
+            holder[name] = value
 
     def get(self, name: str, default: Any = None) -> Any:
         with self._lock:
-            return self._values.get(name, default)
+            return next((layer[name] for layer in self._layers() if name in layer), default)
 
     def delete(self, name: str) -> None:
         with self._lock:
-            self._values.pop(name, None)
+            for layer in self._layers():
+                layer.pop(name, None)
 
     def clear(self) -> None:
         with self._lock:
-            self._values.clear()
+            for layer in self._layers():
+                layer.clear()
 
     def snapshot(self) -> Dict[str, Any]:
         with self._lock:
-            return dict(self._values)
+            merged: Dict[str, Any] = {}
+            for layer in reversed(self._layers()):
+                merged.update(layer)
+            return merged
 
 
 variable_store = VariableStore()
@@ -95,7 +122,15 @@ def extract_from_payload(payload: Any, path: str) -> Optional[Any]:
 
 
 def extract_and_store(response: dict, path: str, name: str) -> Any:
-    """Extract from ``response`` and persist into the global :data:`variable_store`."""
+    """
+    Extract from ``response`` and persist into the global :data:`variable_store`.
+
+    When the path leads nowhere the result is ``None`` and the variable is left undefined, so an
+    action that uses it fails instead of sending an empty value or one from an earlier response.
+    """
     value = extract_from_payload(response, path)
-    variable_store.set(name, value)
+    if value is None:
+        variable_store.delete(name)
+    else:
+        variable_store.set(name, value)
     return value

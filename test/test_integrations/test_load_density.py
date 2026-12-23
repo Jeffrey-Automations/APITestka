@@ -209,3 +209,13 @@ def test_cli_usage_errors(tmp_path):
     empty = tmp_path / "empty.json"
     empty.write_text("[]", encoding="utf-8")
     assert main(["load", "convert", "--actions", str(empty), "-o", str(tmp_path / "x.json")]) == 1
+
+
+@pytest.mark.parametrize("expected, assertions", [
+    ({"$eq": 204}, [{"type": "status_code", "value": 204}]),
+    ({"$lt": 300}, None),
+])
+def test_an_operator_check_on_the_status(expected, assertions):
+    plan = actions_to_load_plan([["AT_test_api_method", {
+        "http_method": "get", "test_url": URL, "result_check_dict": {"status_code": expected}}]])
+    assert plan.tasks[0].get("assertions") == assertions

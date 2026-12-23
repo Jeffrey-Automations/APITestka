@@ -47,7 +47,7 @@ class XMLParser:
         :param xml_string: 完整 XML 字串或檔案路徑 / Full XML string or file path
         :param xml_type: "file" 或 "string"，決定解析來源 / "file" or "string" to specify source type
         """
-        apitestka_logger.info(f"Init XMLParser xml_string: {xml_string} xml_type: {xml_type}")
+        apitestka_logger.info(f"Init XMLParser length: {len(xml_string)} xml_type: {xml_type}")
         self.element_tree = _WriterElementTree
         self.tree = None
         self.xml_root = None

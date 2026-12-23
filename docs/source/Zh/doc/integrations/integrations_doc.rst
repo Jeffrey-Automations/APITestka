@@ -71,6 +71,15 @@ OpenAPI / Postman 匯入
 
 也可以直接用 ``apitestka import`` CLI 子命令。
 
+每個 OpenAPI operation 會變成一個請求，並預期文件裡最小的 2xx 狀態碼。路徑參數、必填的 query 與標頭參數以及 JSON
+內容，會用文件的範例、預設值或 schema 型別填入。``--base-url``（``base_url``）會取代文件裡的 server；
+``'{{base}}'`` 則留給變數決定：
+
+.. code-block:: bash
+
+   apitestka import openapi.json actions.json --base-url '{{base}}'
+   apitestka run actions.json --var base=http://localhost:8000
+
 用 LoadDensity 做負載測試
 ------------------------------
 

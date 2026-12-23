@@ -20,6 +20,41 @@ Auth helpers
    build_jwt({"sub": "alice"}, "secret")            # requires PyJWT
    aws_sigv4_headers("GET", url, "us-east-1", "s3", access_key, secret_key)
 
+OAuth 2.0
+---------
+
+``fetch_oauth2_token`` (``AT_fetch_oauth2_token``) asks a token endpoint for a token and returns its answer:
+
+.. code-block:: python
+
+   from je_api_testka.security import fetch_oauth2_token
+
+   answer = fetch_oauth2_token("https://auth.example.invalid/token", "app", client_secret, {"scope": "read"})
+   headers = {"Authorization": f"Bearer {answer['access_token']}"}
+
+* ``grant`` holds the form fields of the grant. Without a ``grant_type`` it is ``client_credentials``; use
+  ``{"grant_type": "password", "username": ..., "password": ...}`` or
+  ``{"grant_type": "refresh_token", "refresh_token": ...}`` for the others.
+* ``auth_style`` is ``basic`` (credentials in the ``Authorization`` header, the default) or ``body`` (in the form).
+  Leave ``client_secret`` out for a public client.
+* Redirects are not followed. An answer without a token raises, with the endpoint's ``error`` and
+  ``error_description``.
+
+In an action file, ``extract`` keeps the token for the requests after it:
+
+.. code-block:: json
+
+   [
+     ["AT_fetch_oauth2_token", {"token_url": "{{auth}}/token", "client_id": "app", "client_secret": "{{secret}}",
+                                "extract": {"token": "result.access_token"}}],
+     ["AT_test_api_method", {"http_method": "get", "test_url": "{{base}}/me",
+                             "headers": {"Authorization": "Bearer {{token}}"}}]
+   ]
+
+The token and the client secret are not logged, recorded or written to a cassette. While a cassette is only
+replayed (``replay`` mode) no token is fetched and a placeholder is returned; ``auto`` and ``record`` fetch one
+on every run.
+
 Header scan
 -----------
 

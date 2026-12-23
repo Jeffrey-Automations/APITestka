@@ -28,9 +28,10 @@ from typing import Optional, Sequence
 
 from je_api_testka.ai.backend import BACKEND_NAMES, select_ai_backend
 from je_api_testka.ai.test_generator import generate_tests_from_openapi
-from je_api_testka.cli.cli_common import EXIT_FAILED, EXIT_OK, FailureCount, run_action_path
+from je_api_testka.cli.cli_common import run_action_path
 from je_api_testka.cli.contract_cli import configure_contract_parser
 from je_api_testka.cli.load_cli import configure_load_parser
+from je_api_testka.cli.run_cli import configure_run_parser
 from je_api_testka.cli.spec_cli import configure_spec_parser
 from je_api_testka.cli.trend_cli import configure_trend_parser
 from je_api_testka.contract.commands import read_openapi
@@ -42,15 +43,6 @@ from je_api_testka.utils.project.create_project_structure import create_project_
 
 DEFAULT_MOCK_HOST: str = "127.0.0.1"
 DEFAULT_MOCK_PORT: int = 8090
-
-
-def _cmd_run(args: argparse.Namespace) -> int:
-    with FailureCount() as count:
-        status = run_action_path(Path(args.path))
-    if status == EXIT_OK and count.failed:
-        apitestka_logger.error(f"cli run: {count.failed} action(s) failed")
-        return EXIT_FAILED
-    return status
 
 
 def _cmd_create(args: argparse.Namespace) -> int:
@@ -78,7 +70,7 @@ def _cmd_mock(args: argparse.Namespace) -> int:
 def _cmd_import(args: argparse.Namespace) -> int:
     from je_api_testka.cli.import_specs import convert_spec_file
 
-    actions = convert_spec_file(args.input, args.format)
+    actions = convert_spec_file(args.input, args.format, args.base_url)
     output = Path(args.output)
     output.write_text(json.dumps(actions, indent=2, ensure_ascii=False), encoding="utf-8")
     return 0
@@ -180,9 +172,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="apitestka", description="APITestka command line")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    run_parser = sub.add_parser("run", help="Execute action JSON file or directory")
-    run_parser.add_argument("path", help="JSON file or directory of JSON files")
-    run_parser.set_defaults(func=_cmd_run)
+    configure_run_parser(sub.add_parser("run", help="Execute action JSON file or directory"))
 
     create_parser = sub.add_parser("create", help="Scaffold a project directory")
     create_parser.add_argument("path", help="Target directory for the new project")
@@ -203,6 +193,8 @@ def build_parser() -> argparse.ArgumentParser:
         default="openapi",
         help="Source spec format",
     )
+    import_parser.add_argument("--base-url", default="",
+                               help="OpenAPI: use this instead of the document's server, e.g. '{{base}}'")
     import_parser.set_defaults(func=_cmd_import)
 
     repl_parser = sub.add_parser("repl", help="Interactive JSON-action REPL")

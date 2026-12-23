@@ -5,6 +5,7 @@ from je_api_testka.graphql_wrapper.graphql_method import (
     test_api_method_graphql,
     test_api_method_graphql_async,
 )
+from je_api_testka.grpc_wrapper.grpc_method import test_api_method_grpc
 from je_api_testka.httpx_wrapper.async_httpx_method import test_api_method_httpx_async
 from je_api_testka.httpx_wrapper.httpx_method import test_api_method_httpx
 from je_api_testka.requests_wrapper.request_method import test_api_method_requests
@@ -51,7 +52,7 @@ __all__ = ["test_api_method_requests", "test_api_method_httpx", "test_api_method
            "callback_executor", "create_project_dir", "flask_mock_server_instance",
            "request", "redirect",
            "test_api_method_websocket", "test_api_method_websocket_async",
-           "iter_sse_events", "test_api_method_sse",
+           "iter_sse_events", "test_api_method_sse", "test_api_method_grpc",
            "test_api_method_graphql", "test_api_method_graphql_async",
            "check_json_schema", "check_jsonpath", "assert_snapshot",
            "RetryPolicy", "retry_call",

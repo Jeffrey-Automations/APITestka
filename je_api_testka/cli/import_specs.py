@@ -10,28 +10,23 @@ import json
 from pathlib import Path
 from typing import Iterable, List
 
+from je_api_testka.spec.openapi_actions import openapi_actions
 from je_api_testka.utils.exception.exceptions import APITesterException
 from je_api_testka.utils.executor.request_action import build_request_action
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
 
 UNSUPPORTED_SPEC_FORMAT: str = "Unsupported spec format. Choose 'openapi' or 'postman'."
-HTTP_VERBS: tuple = ("get", "put", "post", "patch", "delete", "options", "head")
 
 
 def convert_openapi(spec: dict, base_url: str = "") -> List[list]:
-    """Convert an OpenAPI 3.x dict into a list of executor actions, one per operation."""
+    """
+    Convert an OpenAPI 3.x dict into a list of executor actions, one per operation.
+
+    Each action carries example parameters and body and expects the documented success status;
+    see :mod:`je_api_testka.spec.openapi_actions`.
+    """
     apitestka_logger.info("import_specs convert_openapi")
-    if not base_url:
-        servers = spec.get("servers") or []
-        base_url = servers[0].get("url", "") if servers else ""
-    actions: List[list] = []
-    for path, item in (spec.get("paths") or {}).items():
-        for verb in HTTP_VERBS:
-            operation = item.get(verb)
-            if not operation:
-                continue
-            actions.append(build_request_action(verb, f"{base_url}{path}"))
-    return actions
+    return openapi_actions(spec, base_url)
 
 
 def _iterate_postman_items(items: Iterable[dict]) -> Iterable[dict]:
@@ -65,12 +60,12 @@ def convert_postman(collection: dict) -> List[list]:
     return actions
 
 
-def convert_spec_file(input_path: str, spec_format: str) -> List[list]:
-    """Read ``input_path`` and dispatch to the matching converter."""
+def convert_spec_file(input_path: str, spec_format: str, base_url: str = "") -> List[list]:
+    """Read ``input_path`` and dispatch to the matching converter; ``base_url`` is for OpenAPI only."""
     text = Path(input_path).read_text(encoding="utf-8")
     document = json.loads(text)
     if spec_format == "openapi":
-        return convert_openapi(document)
+        return convert_openapi(document, base_url)
     if spec_format == "postman":
         return convert_postman(document)
     raise APITesterException(UNSUPPORTED_SPEC_FORMAT)

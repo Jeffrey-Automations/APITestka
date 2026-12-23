@@ -1,5 +1,5 @@
 """
-Pytest fixtures for APITestka.
+Pytest fixtures for APITestka, and the collection of ``*.apitestka.json`` action files.
 
 Register the plugin via ``pytest_plugins = ["je_api_testka.pytest_plugin"]`` in
 ``conftest.py`` (or distribute it as an entry point).
@@ -11,6 +11,10 @@ from typing import Iterator
 
 import pytest
 
+from je_api_testka.pytest_plugin.action_files import (  # noqa: F401 - hooks of this plugin
+    pytest_addoption,
+    pytest_collect_file,
+)
 from je_api_testka.utils.mock_server.flask_mock_server import FlaskMockServer
 from je_api_testka.utils.test_record.test_record_class import test_record_instance
 

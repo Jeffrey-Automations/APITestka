@@ -19,7 +19,7 @@ Features
      - Details
    * - **Backends**
      - ``requests`` (sync, sessions), ``httpx`` (sync + async, HTTP/2),
-       WebSocket, SSE, GraphQL
+       WebSocket, SSE, GraphQL, gRPC
    * - **Data layer**
      - Variable store, ``{{var}}`` templating, CSV/JSON data-driven loops,
        env profiles, fake data
@@ -43,7 +43,7 @@ Features
    * - **CLI / DX**
      - Subcommand CLI, REPL, terminal summary, shell completion, scaffold
    * - **Security**
-     - Auth helpers (Basic / Bearer / JWT / AWS SigV4), header / CORS /
+     - Auth helpers (Basic / Bearer / JWT / OAuth2 / AWS SigV4), header / CORS /
        rate-limit / SSRF probes, pip-audit wrapper, fuzz inputs
    * - **Spec inference**
      - Test record → OpenAPI, JSON Schema inference, OpenAPI changelog,

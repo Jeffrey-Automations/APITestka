@@ -19,7 +19,7 @@ HAR / cURL 匯入器、record-replay proxy、安全檢測、平行 runner、給 
      - 內容
    * - **後端**
      - ``requests``\ (同步、session)、``httpx``\ (同步 + 非同步、HTTP/2)、
-       WebSocket、SSE、GraphQL
+       WebSocket、SSE、GraphQL、gRPC
    * - **資料層**
      - 變數儲存、``{{var}}`` 模板、CSV/JSON 資料驅動、環境設定檔、假資料
    * - **斷言**
@@ -41,7 +41,7 @@ HAR / cURL 匯入器、record-replay proxy、安全檢測、平行 runner、給 
    * - **CLI / DX**
      - 子命令式 CLI、REPL、終端摘要、Shell completion、Scaffold
    * - **安全**
-     - Auth helper(Basic / Bearer / JWT / AWS SigV4)、Header / CORS /
+     - Auth helper(Basic / Bearer / JWT / OAuth2 / AWS SigV4)、Header / CORS /
        Rate limit / SSRF probe、pip-audit、Fuzz
    * - **Spec 反推**
      - 測試紀錄 → OpenAPI、JSON Schema 推斷、OpenAPI changelog、測試即規格迴路

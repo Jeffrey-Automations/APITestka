@@ -13,6 +13,7 @@ import httpx
 
 from je_api_testka.security.header_scan import SEVERITY_HIGH, SEVERITY_MEDIUM, HeaderFinding
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
+from je_api_testka.utils.logging.redaction import scrub
 
 DEFAULT_CORS_TIMEOUT_SECONDS: float = 10.0
 
@@ -25,7 +26,7 @@ def cors_preflight(
     transport: object = None,
 ) -> List[HeaderFinding]:
     """Issue a preflight OPTIONS request and return findings."""
-    apitestka_logger.info(f"cors_check cors_preflight url: {url} origin: {origin}")
+    apitestka_logger.info(f"cors_check cors_preflight url: {scrub(url)} origin: {origin}")
     headers = {
         "Origin": origin,
         "Access-Control-Request-Method": method.upper(),

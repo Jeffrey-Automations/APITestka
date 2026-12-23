@@ -84,7 +84,7 @@ class FlaskMockServer:
         """
         apitestka_logger.info(
             "FlaskMockServer add_router "
-            f"rule_and_function_dict: {rule_and_function_dict} kwargs: {kwargs}"
+            f"rules: {list(rule_and_function_dict)} kwargs: {kwargs}"
         )
         for rule, function in rule_and_function_dict.items():
             if isinstance(rule, str) and callable(function):
@@ -95,7 +95,7 @@ class FlaskMockServer:
                 # 若路由或函式型態錯誤，拋出自訂例外
                 # Raise custom exception if route or function type is invalid
                 apitestka_logger.error(
-                    f"add_router, rule_and_function_dict: {rule_and_function_dict}, params: {kwargs}, "
+                    f"add_router, rules: {list(rule_and_function_dict)}, params: {kwargs}, "
                     f"failed: {MockServerException(get_bad_api_router_setting)}"
                 )
                 raise MockServerException(get_bad_api_router_setting)

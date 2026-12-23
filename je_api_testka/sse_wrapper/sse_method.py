@@ -12,6 +12,7 @@ from typing import Dict, Generator, List, Optional
 import httpx
 
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
+from je_api_testka.utils.logging.redaction import describe_error, scrub
 from je_api_testka.utils.test_record.test_record_class import test_record_instance
 
 DEFAULT_SSE_TIMEOUT_SECONDS: float = 30.0
@@ -38,7 +39,7 @@ def iter_sse_events(
     Yield SSE events from ``url`` until ``max_events`` are received or the stream closes.
     """
     apitestka_logger.info(
-        f"sse_method iter_sse_events url: {url} max_events: {max_events} timeout: {timeout}"
+        f"sse_method iter_sse_events url: {scrub(url)} max_events: {max_events} timeout: {timeout}"
     )
     request_headers = {"Accept": "text/event-stream"}
     if headers:
@@ -73,15 +74,15 @@ def test_api_method_sse(
     record_request_info: bool = True,
 ) -> dict:
     """Collect ``max_events`` SSE messages and return them as a record dictionary."""
-    apitestka_logger.info(f"sse_method test_api_method_sse url: {url}")
+    apitestka_logger.info(f"sse_method test_api_method_sse url: {scrub(url)}")
     start_time = datetime.now()
     events: List[Dict[str, str]] = []
     try:
         for event in iter_sse_events(url, max_events=max_events, timeout=timeout, headers=headers):
             events.append(event)
     except httpx.HTTPError as error:
-        apitestka_logger.error(f"sse_method failed: {repr(error)}")
-        test_record_instance.error_record_list.append([
+        apitestka_logger.error(f"sse_method failed: {describe_error(error)}")
+        test_record_instance.add_failure([
             {"url": url, "max_events": max_events},
             repr(error),
         ])

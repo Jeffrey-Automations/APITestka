@@ -23,3 +23,22 @@ CLI 用法
 .. code-block:: bash
 
    python -m je_api_testka.utils.socket_server.api_testka_socket_server localhost 9939
+
+要求密鑰
+--------
+
+連得上伺服器的人就能執行 action。設定密鑰後，請求的第一行必須是 ``AUTH <secret>``，後面才是 action 清單或
+``quit_server``；其他內容一律回答 ``auth error``，不會執行。
+
+.. code-block:: bash
+
+   APITESTKA_SOCKET_TOKEN=... python -m je_api_testka.utils.socket_server.api_testka_socket_server
+
+.. code-block:: python
+
+   server = start_apitestka_socket_server(secret=os.environ["MY_SECRET"])   # 不用環境變數時
+
+   client.sendall(f"AUTH {secret}\n{json.dumps(actions)}".encode("utf-8"))
+
+密鑰是不含空白的 ASCII 文字。連線沒有加密，所以密鑰不能取代可信任的網路：在其他機器連得到的位址上啟動而沒有密鑰時，
+日誌會有警告。日誌只記錄請求的大小，不記錄內容。
