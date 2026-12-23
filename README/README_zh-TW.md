@@ -555,7 +555,7 @@ apitestka mock --port 9000
 apitestka import openapi.yaml out.json --base-url '{{base}}'    # 含範例參數、內容與預期狀態碼
 apitestka import postman.json out.json --profile dev.json       # 含內容、授權與變數,並列出未能轉換的部分
 apitestka repl                          # JSON action REPL
-apitestka summary                       # ANSI 彩色摘要
+apitestka summary run                   # 已存報告（--report json:run）的筆數與失敗
 apitestka scaffold https://api/x out.json
 apitestka completion bash               # source >> ~/.bashrc
 apitestka mcp                           # 走 stdio 啟動 MCP server
@@ -588,7 +588,7 @@ pytest tests/ --apitestka-env envs/dev.json     # runs tests/login.apitestka.jso
 |---|---|
 | `apitestka_record` | 全域的 `test_record_instance`,測試後清空 |
 | `apitestka_clean_record` | 在測試前後都清空全域紀錄 |
-| `apitestka_mock_server` | 在背景執行緒、`127.0.0.1` 上的全新 `FlaskMockServer`;埠號來自 `unused_tcp_port_factory`,所以需要 `pytest-asyncio` |
+| `apitestka_mock_server` | 全新的 `FlaskMockServer`，使用 `127.0.0.1` 的可用連接埠；請在第一個請求之前加入路由 |
 
 ```python
 from je_api_testka import test_api_method_requests

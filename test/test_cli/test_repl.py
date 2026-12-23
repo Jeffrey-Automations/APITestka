@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import json
 
 from je_api_testka.cli.repl import repl_loop
 
@@ -28,3 +29,12 @@ def test_repl_handles_eof():
     out = io.StringIO()
     processed = repl_loop(input_stream=inp, output_stream=out, show_prompt=False)
     assert processed == 1
+
+
+def test_repl_takes_one_action_a_line():
+    """The action on its own used to be read as a list of three actions."""
+    inp = io.StringIO('["AT_fake_word", {"length": 4}]\n{"api_testka": [["AT_fake_word", {"length": 5}]]}\n')
+    out = io.StringIO()
+    assert repl_loop(input_stream=inp, output_stream=out, show_prompt=False) == 2
+    words = [next(iter(json.loads(line).values())) for line in out.getvalue().splitlines()]
+    assert [len(word) for word in words] == [4, 5]

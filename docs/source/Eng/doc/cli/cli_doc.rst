@@ -88,8 +88,8 @@ The ``apitestka`` command (installed with the package) groups the everyday tasks
      - Convert an OpenAPI 3 document (JSON or YAML) or a Postman collection into action JSON
    * - ``repl``
      - Interactive JSON-action REPL
-   * - ``summary``
-     - Print a terminal summary of the latest run
+   * - ``summary [NAME]``
+     - Print the counts and the last failures of the report written with ``--report json:NAME``
    * - ``scaffold URL OUTPUT [--method]``
      - Write a starter action JSON for one URL
    * - ``completion SHELL``

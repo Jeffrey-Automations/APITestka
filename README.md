@@ -574,7 +574,7 @@ apitestka mock --port 9000
 apitestka import openapi.yaml out.json --base-url '{{base}}'    # example parameters and body, expected status
 apitestka import postman.json out.json --profile dev.json       # bodies, authorization, variables; names what it leaves out
 apitestka repl                          # JSON action REPL
-apitestka summary                       # ANSI-coloured summary
+apitestka summary run                   # counts and failures of a saved report (--report json:run)
 apitestka scaffold https://api/x out.json
 apitestka completion bash               # source >> ~/.bashrc
 apitestka mcp                           # MCP server over stdio
@@ -607,7 +607,7 @@ pytest tests/ --apitestka-env envs/dev.json     # runs tests/login.apitestka.jso
 |---|---|
 | `apitestka_record` | The global `test_record_instance`, cleared after the test |
 | `apitestka_clean_record` | Clears the global record before and after the test |
-| `apitestka_mock_server` | A fresh `FlaskMockServer` on `127.0.0.1` in a background thread; it takes its port from `unused_tcp_port_factory`, so it needs `pytest-asyncio` |
+| `apitestka_mock_server` | A fresh `FlaskMockServer` on a free port of `127.0.0.1`; add routes before the first request |
 
 ```python
 from je_api_testka import test_api_method_requests

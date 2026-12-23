@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261223-16 | 2026-12-23 | What the docs promised about pytest, the REPL and summary now holds | #fix #cli #pytest #done | [2026-12](2026-12.md) |
 | U-20261223-15 | 2026-12-23 | GUI rebuilt: tables instead of JSON boxes, checks, import, run options, a mock that stops | #feature #gui #ux #mock | [2026-12](2026-12.md) |
 | U-20261223-14 | 2026-12-23 | YAML documents, and Postman collections with bodies, authorization and variables | #feature #cli #openapi #integrations | [2026-12](2026-12.md) |
 | U-20261223-13 | 2026-12-23 | apitestka validate: check action files without running them | #feature #cli #executor #mcp | [2026-12](2026-12.md) |
@@ -142,7 +143,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | File | Period | Entries |
 |---|---|---:|
-| [2026-12.md](2026-12.md) | 2026-12 | 14 |
+| [2026-12.md](2026-12.md) | 2026-12 | 15 |
 | [2026-11.md](2026-11.md) | 2026-11 | 2 |
 | [2026-10.md](2026-10.md) | 2026-10 | 40 |
 | [2026-09.md](2026-09.md) | 2026-09 | 23 |

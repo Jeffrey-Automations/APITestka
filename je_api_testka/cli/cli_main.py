@@ -8,7 +8,7 @@ Subcommands:
     mock        Start the bundled Flask mock server.
     import      Convert OpenAPI/Postman documents into action JSON.
     repl        Interactive JSON-action REPL.
-    summary     Print a terminal summary of the latest run.
+    summary     Print a terminal summary of a saved JSON report.
     scaffold    Generate a starter action JSON for a URL.
     completion  Print a shell completion script.
     mcp         Run the MCP server over stdio.
@@ -29,7 +29,7 @@ from typing import Optional, Sequence
 
 from je_api_testka.ai.backend import BACKEND_NAMES, select_ai_backend
 from je_api_testka.ai.test_generator import generate_tests_from_openapi
-from je_api_testka.cli.cli_common import run_action_path
+from je_api_testka.cli.cli_common import EXIT_OK, EXIT_USAGE, run_action_path
 from je_api_testka.cli.contract_cli import configure_contract_parser
 from je_api_testka.cli.import_cli import configure_import_parser
 from je_api_testka.cli.load_cli import configure_load_parser
@@ -77,11 +77,18 @@ def _cmd_repl(_args: argparse.Namespace) -> int:
     return 0
 
 
-def _cmd_summary(_args: argparse.Namespace) -> int:
-    from je_api_testka.cli.tui_summary import print_terminal_summary
+def _cmd_summary(args: argparse.Namespace) -> int:
+    from je_api_testka.cli.tui_summary import print_terminal_summary, render_report_summary
 
-    print_terminal_summary()
-    return 0
+    if not args.report:
+        print_terminal_summary()
+        return EXIT_OK
+    try:
+        print(render_report_summary(args.report))
+    except (OSError, ValueError) as error:
+        print(f"apitestka summary: {error}", file=sys.stderr)
+        return EXIT_USAGE
+    return EXIT_OK
 
 
 def _cmd_scaffold(args: argparse.Namespace) -> int:
@@ -185,7 +192,9 @@ def build_parser() -> argparse.ArgumentParser:
     repl_parser = sub.add_parser("repl", help="Interactive JSON-action REPL")
     repl_parser.set_defaults(func=_cmd_repl)
 
-    summary_parser = sub.add_parser("summary", help="Print terminal summary of latest run")
+    summary_parser = sub.add_parser("summary", help="Print a terminal summary of a saved JSON report")
+    summary_parser.add_argument("report", nargs="?", metavar="NAME",
+                                help="Name given to --report json:NAME; reads NAME_success.json and NAME_failure.json")
     summary_parser.set_defaults(func=_cmd_summary)
 
     scaffold_parser = sub.add_parser("scaffold", help="Generate starter action JSON for a URL")

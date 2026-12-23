@@ -86,8 +86,8 @@ TestPioneer 啟動 runner 時會把 ``TEST_PIONEER_ARTIFACT_DIR`` 設為該次�
      - 把 OpenAPI 3 文件（JSON 或 YAML）或 Postman collection 轉成動作 JSON
    * - ``repl``
      - 互動式 JSON 動作 REPL
-   * - ``summary``
-     - 在終端機印出最近一次執行的摘要
+   * - ``summary [NAME]``
+     - 印出以 ``--report json:NAME`` 寫出的報告的筆數與最近的失敗
    * - ``scaffold URL OUTPUT [--method]``
      - 為一個 URL 寫出起始的動作 JSON
    * - ``completion SHELL``
