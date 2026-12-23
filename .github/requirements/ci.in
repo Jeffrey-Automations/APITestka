@@ -5,7 +5,7 @@ defusedxml
 Flask
 grpcio>=1.60
 httpx
-je_action_core>=0.0.4
+je_action_core>=0.0.5
 jsonpath-ng>=1.6
 jsonschema>=4.0
 mcp<3,>=2.3.0
