@@ -107,3 +107,19 @@ XML 報告
 JSON action：``AT_record_endpoint_latencies``、``AT_detect_latency_anomalies``、
 ``AT_assert_no_latency_anomalies``（有異常時該 action 失敗）與 ``AT_generate_trend_report``；
 ``policy`` 以物件傳入 ``AnomalyPolicy`` 的欄位。
+
+追蹤
+----
+
+安裝 ``otel`` extra 後，``requests``、``httpx`` 與 GraphQL 後端的每個請求都可以是一個 OpenTelemetry span，帶有
+``http.method``、``http.url``（憑證會遮蔽）與 ``http.status_code``；4xx、5xx 以及沒有得到回應的請求會標記為錯誤。
+
+.. code-block:: bash
+
+   APITESTKA_OTEL=1 opentelemetry-instrument apitestka run tests/   # span 送到現有的 provider
+   APITESTKA_OTEL=console apitestka run tests/                      # 印出來
+   APITESTKA_OTEL=otlp apitestka run tests/                         # 需要 opentelemetry-exporter-otlp-proto-http
+
+``console`` 與 ``otlp`` 只在沒有 tracer provider 時才會建立。action 檔用 ``AT_enable_tracing``（``exporter`` 可省略）
+與 ``AT_disable_tracing``；Python 則用 ``je_api_testka.utils.observability.otel_hooks`` 的 ``enable_tracing`` 與
+``disable_tracing``。

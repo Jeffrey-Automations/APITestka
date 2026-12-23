@@ -16,6 +16,8 @@ from je_api_testka.ai.failure_classifier import classify_failures
 from je_api_testka.ai.fake_data_generator import generate_fake_payload
 from je_api_testka.ai.test_generator import generate_tests_from_openapi
 from je_api_testka.connection.cassette import Cassette, CassetteRecord
+from je_api_testka.connection.cassette_session import stop_cassette, use_cassette
+from je_api_testka.connection.dns_override import clear_dns_override, set_dns_override
 from je_api_testka.contract.commands import check_contract_against_openapi, verify_contract, write_contract
 from je_api_testka.data.env_profile import load_env_profile
 from je_api_testka.data.faker_helpers import fake_email, fake_uuid, fake_word
@@ -91,6 +93,7 @@ from je_api_testka.utils.mock_server.protocol_mocks import (
     stop_websocket_mock,
     websocket_mock_received,
 )
+from je_api_testka.utils.observability.otel_hooks import disable_tracing, enable_tracing
 from je_api_testka.utils.package_manager.package_manager_class import package_manager
 from je_api_testka.websocket_wrapper.websocket_method import test_api_method_websocket
 
@@ -185,6 +188,13 @@ class Executor(ActionExecutor):
             # Cassette
             "AT_cassette_lookup": _cassette_lookup,
             "AT_cassette_record": _cassette_record,
+            "AT_use_cassette": use_cassette,
+            "AT_stop_cassette": stop_cassette,
+            # DNS override / Tracing
+            "AT_set_dns_override": set_dns_override,
+            "AT_clear_dns_override": clear_dns_override,
+            "AT_enable_tracing": enable_tracing,
+            "AT_disable_tracing": disable_tracing,
             # Markdown / Run diff / Badge / Trend
             "AT_render_markdown": render_markdown,
             "AT_generate_markdown_report": generate_markdown_report,

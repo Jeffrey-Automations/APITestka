@@ -132,6 +132,12 @@ TestPioneer 啟動 runner 時會把 ``TEST_PIONEER_ARTIFACT_DIR`` 設為該次�
      - 最多同時送出 N 個互不相依的請求
    * - ``--report FORMAT:PATH``
      - 執行後寫出報告：``html``、``json``、``xml``、``junit``、``markdown`` 或 ``allure``；可重複
+   * - ``--cassette FILE``
+     - 用這份錄製檔回答 HTTP 請求，沒有的才送出並錄下（見連線層）
+   * - ``--cassette-mode MODE``
+     - ``auto``（預設）、``replay``：完全不使用網路、``record``：全部重新送出
+   * - ``--dns HOST=ADDRESS``
+     - 該主機改連到這個位址；可重複
    * - ``--allow-package NAME``
      - 允許 ``AT_add_package_to_executor`` 載入這個套件；可重複（見套件閘門）
 

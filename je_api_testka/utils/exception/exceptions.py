@@ -170,5 +170,9 @@ class APIExtractException(APITesterException):
     """The result of an action does not hold a value its ``extract`` option names."""
 
 
+class APICassetteException(APITesterException):
+    """The cassette in use holds no response for a request, or it cannot be read."""
+
+
 class APIAIBackendException(APITesterException):
     """An AI backend is misconfigured or the provider rejected the request."""

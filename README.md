@@ -329,6 +329,23 @@ with dns_override({"api.example.invalid": "127.0.0.1"}):
 cassette = Cassette("tape.json")  # offline replay-or-record
 ```
 
+**For a whole run.** Both can be switched on without wrapping requests in Python:
+
+```json
+["AT_use_cassette", {"file_path": "tape.json", "mode": "auto"}],
+["AT_set_dns_override", {"mapping": {"api.example.invalid": "127.0.0.1"}}]
+```
+
+```bash
+apitestka run tests/ --cassette tape.json --cassette-mode replay --dns api.example.invalid=127.0.0.1
+```
+
+`auto` answers from the cassette and records what it does not hold, `replay` never uses the network and `record`
+sends everything again. Every `requests`, `httpx` and GraphQL request goes through it; WebSocket, SSE and gRPC do
+not. A request is recognised by method, URL and body, so a cassette holds one response for each: polling the same
+URL gets the same answer. Request headers are not stored and cookie values are masked, but URLs and bodies are
+stored as they are, so record with test accounts. `AT_stop_cassette` and `AT_clear_dns_override` switch them off.
+
 `cert`, `proxies` (one URL or a scheme-to-URL mapping) and `verify` work the same on the `requests` and both
 `httpx` backends, from `ConnectionOptions` or as plain keyword arguments of a request.
 
@@ -458,6 +475,10 @@ from je_api_testka.utils.observability import instrument_request
 with instrument_request("GET", "https://x.invalid"):
     test_api_method_requests("get", "https://x.invalid")
 ```
+
+Set `APITESTKA_OTEL=1` (or run `AT_enable_tracing`) to put every HTTP request in a span with its method, URL and
+status. The spans go to the tracer provider in place, for example under `opentelemetry-instrument apitestka run`;
+`APITESTKA_OTEL=console` or `otlp` sets up that exporter when there is none.
 
 ### Integrations
 

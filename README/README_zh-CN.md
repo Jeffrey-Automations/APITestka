@@ -306,6 +306,22 @@ with dns_override({"api.example.invalid": "127.0.0.1"}):
 cassette = Cassette("tape.json")  # 离线 replay-or-record
 ```
 
+**整次运行都套用。** 两者都可以直接开启,不必在 Python 里包住请求:
+
+```json
+["AT_use_cassette", {"file_path": "tape.json", "mode": "auto"}],
+["AT_set_dns_override", {"mapping": {"api.example.invalid": "127.0.0.1"}}]
+```
+
+```bash
+apitestka run tests/ --cassette tape.json --cassette-mode replay --dns api.example.invalid=127.0.0.1
+```
+
+`auto` 会用 cassette 里的响应,没有的才发送并录下;`replay` 完全不使用网络;`record` 会全部重新发送。`requests`、
+`httpx` 与 GraphQL 的请求都会经过它,WebSocket、SSE 与 gRPC 不会。请求以 method、URL 与内容识别,所以每一种只保存
+一个响应:对同一个 URL 轮询会得到同样的答案。请求标头不会保存,cookie 的值会被遮蔽,但 URL 与内容会原样保存,所以请用
+测试账号录制。`AT_stop_cassette` 与 `AT_clear_dns_override` 可以关闭。
+
 `cert`、`proxies`(单个 URL,或 scheme 对应 URL)与 `verify` 在 `requests` 和两种 `httpx` 后端的用法相同,
 可以来自 `ConnectionOptions`,也可以直接作为请求的关键字参数。
 
@@ -433,6 +449,10 @@ from je_api_testka.utils.observability import instrument_request
 with instrument_request("GET", "https://x.invalid"):
     test_api_method_requests("get", "https://x.invalid")
 ```
+
+设置 `APITESTKA_OTEL=1`(或运行 `AT_enable_tracing`)会让每个 HTTP 请求都有一个 span,含 method、URL 与状态码。
+span 会发送到现有的 tracer provider,例如用 `opentelemetry-instrument apitestka run` 启动时;没有 provider 时,
+`APITESTKA_OTEL=console` 或 `otlp` 会建立对应的 exporter。
 
 ### 生态集成
 

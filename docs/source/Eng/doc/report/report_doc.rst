@@ -112,3 +112,20 @@ above ``threshold`` (3.5). A history with no spread needs only the increase. Onl
 JSON actions: ``AT_record_endpoint_latencies``, ``AT_detect_latency_anomalies``,
 ``AT_assert_no_latency_anomalies`` (fails the action on an anomaly) and ``AT_generate_trend_report``;
 ``policy`` takes the ``AnomalyPolicy`` fields as an object.
+
+Tracing
+-------
+
+With the ``otel`` extra, every request of the ``requests``, ``httpx`` and GraphQL backends can be an OpenTelemetry
+span. It carries ``http.method``, ``http.url`` (credentials masked) and ``http.status_code``; a 4xx or 5xx, and a
+request that got no answer, is marked as an error.
+
+.. code-block:: bash
+
+   APITESTKA_OTEL=1 opentelemetry-instrument apitestka run tests/   # the provider in place gets the spans
+   APITESTKA_OTEL=console apitestka run tests/                      # print them
+   APITESTKA_OTEL=otlp apitestka run tests/                         # needs opentelemetry-exporter-otlp-proto-http
+
+``console`` and ``otlp`` set up a tracer provider only when there is none. In an action file use
+``AT_enable_tracing`` (``exporter`` is optional) and ``AT_disable_tracing``; in Python, ``enable_tracing`` and
+``disable_tracing`` from ``je_api_testka.utils.observability.otel_hooks``.

@@ -3,15 +3,18 @@ from typing import Dict, Union
 
 from httpx import Client, HTTPTransport, Response, delete, get, head, options, patch, post, put
 
+from je_api_testka.connection.cassette_session import active_cassette, refuse_streamed_body
 from je_api_testka.httpx_wrapper.client_options import split_options
+from je_api_testka.httpx_wrapper.httpx_cassette import replay_options
 from je_api_testka.httpx_wrapper.httpx_data import get_httpx_data
 from je_api_testka.utils.exception.exception_tags import (
     http_method_have_wrong_type,
     wrong_http_method_error_message,
 )
-from je_api_testka.utils.exception.exceptions import APITesterException
+from je_api_testka.utils.exception.exceptions import APICassetteException, APITesterException
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
 from je_api_testka.utils.logging.redaction import option_names, scrub
+from je_api_testka.utils.observability.otel_hooks import note_status, trace_request
 from je_api_testka.utils.test_record.request_capture import (
     capture_api_request,
     note_response,
@@ -69,6 +72,28 @@ def get_httpx_response(response: Response,
     return get_httpx_data(response, start_time, end_time)
 
 
+def _request(client_options: dict, http_method: str, test_url: str, request_options: dict) -> Response:
+    with Client(**client_options) as client:
+        return client.request(http_method.upper(), test_url, **request_options)
+
+
+def _request_or_replay(client_options: dict, http_method: str, test_url: str, request_options: dict) -> Response:
+    """Send the request, through the cassette in use if there is one."""
+    cassette = active_cassette()
+    if cassette is None:
+        return _request(client_options, http_method, test_url, request_options)
+    refuse_streamed_body(request_options)
+    if cassette.replays:
+        try:
+            return _request(replay_options(client_options, cassette), http_method, test_url, request_options)
+        except APICassetteException:
+            if not cassette.sends:
+                raise
+    response = _request(client_options, http_method, test_url, request_options)
+    cassette.keep(response)
+    return response
+
+
 def send_httpx_requests(http_method: str, test_url: str, verify: bool = True, timeout: int = 5, **kwargs) -> Response:
     """
     發送 HTTP 請求，支援多種方法 (GET, POST, PUT...)
@@ -91,8 +116,10 @@ def send_httpx_requests(http_method: str, test_url: str, verify: bool = True, ti
     )
     get_http_method_httpx(http_method)
     client_kwargs, request_kwargs = split_options(kwargs, verify, HTTPTransport)
-    with Client(timeout=timeout, **client_kwargs) as client:
-        return client.request(http_method.upper(), test_url, **request_kwargs)
+    with trace_request(http_method, test_url) as span:
+        response = _request_or_replay({"timeout": timeout, **client_kwargs}, http_method, test_url, request_kwargs)
+        note_status(span, response.status_code)
+    return response
 
 
 @capture_api_request

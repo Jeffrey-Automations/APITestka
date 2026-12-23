@@ -122,3 +122,27 @@ def test_wrong_options_are_refused(actions, option):
     with pytest.raises(SystemExit) as stopped:
         main(["run", actions, *option])
     assert stopped.value.code == 2
+
+
+def test_a_run_can_be_replayed_without_the_server(tmp_path, mock_url):
+    tape = tmp_path / "tape.json"
+    port = mock_url.rsplit(":", 1)[1]
+    path = _write(tmp_path / "a.json", [_get("/get"), _get("/status/404", result_check_dict={"status_code": 404})])
+    base = ["--var", f"base=http://recorded.invalid:{port}"]
+    assert main(["run", path, *base, "--dns", "recorded.invalid=127.0.0.1", "--cassette", str(tape)]) == 0
+    assert main(["run", path, *base, "--cassette", str(tape), "--cassette-mode", "replay"]) == 0
+    assert main(["run", path, *base]) == 1  # neither the override nor the cassette outlives its run
+
+
+def test_a_cassette_that_cannot_be_read(tmp_path, capsys):
+    tape = tmp_path / "tape.json"
+    tape.write_text("{", encoding="utf-8")
+    path = _write(tmp_path / "a.json", [["AT_fake_word"]])
+    assert main(["run", path, "--dns", "a.invalid=127.0.0.1", "--cassette", str(tape)]) == 2
+    assert "cannot read the cassette" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("value", ["host", "host=", "=127.0.0.1"])
+def test_a_wrong_dns_option(tmp_path, value):
+    with pytest.raises(SystemExit):
+        main(["run", str(tmp_path), "--dns", value])

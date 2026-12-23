@@ -7,6 +7,8 @@ from pathlib import Path
 from typing import Callable, Dict, List, Tuple
 
 from je_api_testka.cli.cli_common import EXIT_FAILED, EXIT_OK, EXIT_USAGE, FailureCount
+from je_api_testka.connection.cassette_session import AUTO, CASSETTE_MODES, stop_cassette, use_cassette
+from je_api_testka.connection.dns_override import clear_dns_override, set_dns_override
 from je_api_testka.data.env_profile import load_env_profile
 from je_api_testka.data.variable_store import variable_store
 from je_api_testka.runner.suite import SuiteOptions, run_suite
@@ -46,6 +48,13 @@ def _variable(text: str) -> Tuple[str, str]:
     return name.strip(), value
 
 
+def _host(text: str) -> Tuple[str, str]:
+    name, value = _variable(text)
+    if not value.strip():
+        raise argparse.ArgumentTypeError(f"expected HOST=ADDRESS, got {text!r}")
+    return name, value.strip()
+
+
 def _report(text: str) -> Tuple[str, str]:
     kind, separator, path = text.partition(":")
     if kind not in REPORTS or not separator or not path:
@@ -78,6 +87,17 @@ def _prepare(args: argparse.Namespace) -> None:
         load_env_profile(profile)
     for name, value in args.var:
         variable_store.set(name, value)
+    if args.dns:
+        set_dns_override(dict(args.dns))
+    if args.cassette:
+        use_cassette(args.cassette, args.cassette_mode)
+
+
+def _tidy_up(args: argparse.Namespace) -> None:
+    if args.dns:
+        clear_dns_override()
+    if args.cassette:
+        stop_cassette()
 
 
 def _write_reports(reports: List[Tuple[str, str]]) -> int:
@@ -109,8 +129,11 @@ def cmd_run(args: argparse.Namespace) -> int:
         _tell(str(error))
         return EXIT_USAGE
     options = SuiteOptions(tuple(args.tag), args.include_untagged, args.parallel)
-    with FailureCount() as failures:
-        count = _run_files(_action_files(target), options)
+    try:
+        with FailureCount() as failures:
+            count = _run_files(_action_files(target), options)
+    finally:
+        _tidy_up(args)
     if args.tag and not count:
         _tell(f"no action has a tag of {', '.join(args.tag)}")
         return EXIT_USAGE
@@ -137,6 +160,12 @@ def configure_run_parser(parser: argparse.ArgumentParser) -> None:
                         help="Send up to N independent requests at the same time")
     parser.add_argument("--report", action="append", default=[], type=_report, metavar="FORMAT:PATH",
                         help=f"Write a report after the run ({', '.join(REPORTS)}); repeatable")
+    parser.add_argument("--cassette", metavar="FILE",
+                        help="Answer HTTP requests from this recording, and record what it does not hold")
+    parser.add_argument("--cassette-mode", choices=CASSETTE_MODES, default=AUTO,
+                        help="replay: never use the network; record: send everything again (default: auto)")
+    parser.add_argument("--dns", action="append", default=[], type=_host, metavar="HOST=ADDRESS",
+                        help="Connect to this address for the host; repeatable")
     parser.add_argument("--allow-package", action="append", default=[], metavar="NAME",
                         help="Let AT_add_package_to_executor load this package; repeatable")
     parser.set_defaults(func=cmd_run)

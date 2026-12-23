@@ -25,6 +25,9 @@ EXPECTED_NEW_COMMANDS = (
     "AT_diff_payloads", "AT_diff_openapi_specs", "AT_assert_sla",
     # Cassette
     "AT_cassette_lookup", "AT_cassette_record",
+    "AT_use_cassette", "AT_stop_cassette",
+    "AT_set_dns_override", "AT_clear_dns_override",
+    "AT_enable_tracing", "AT_disable_tracing",
     # Reports
     "AT_render_markdown", "AT_generate_markdown_report",
     "AT_diff_runs", "AT_generate_badge",

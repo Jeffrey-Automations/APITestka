@@ -134,6 +134,12 @@ Options of ``run``
      - Send up to N independent requests at the same time
    * - ``--report FORMAT:PATH``
      - Write a report after the run: ``html``, ``json``, ``xml``, ``junit``, ``markdown`` or ``allure``; repeatable
+   * - ``--cassette FILE``
+     - Answer HTTP requests from this recording and record what it does not hold (see Connection Layer)
+   * - ``--cassette-mode MODE``
+     - ``auto`` (default), ``replay``: never use the network, ``record``: send everything again
+   * - ``--dns HOST=ADDRESS``
+     - Connect to this address for the host; repeatable
    * - ``--allow-package NAME``
      - Let ``AT_add_package_to_executor`` load this package; repeatable (see Package Gate)
 

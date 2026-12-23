@@ -6,6 +6,8 @@ import requests
 from requests import Response, Session, delete, get, head, options, patch, post, put
 from requests.structures import CaseInsensitiveDict
 
+from je_api_testka.connection.cassette_session import active_cassette
+from je_api_testka.requests_wrapper.requests_cassette import SESSION_PREFIX, send_through_cassette
 from je_api_testka.requests_wrapper.requests_data import get_requests_data
 from je_api_testka.utils.exception.exception_tags import (
     http_method_have_wrong_type,
@@ -14,6 +16,7 @@ from je_api_testka.utils.exception.exception_tags import (
 from je_api_testka.utils.exception.exceptions import APITesterException
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
 from je_api_testka.utils.logging.redaction import option_names, scrub
+from je_api_testka.utils.observability.otel_hooks import note_status, trace_request
 from je_api_testka.utils.test_record.request_capture import (
     capture_api_request,
     note_response,
@@ -86,7 +89,15 @@ def send_requests(http_method: str, test_url: str, verify: bool = True, timeout:
         f"timeout: {timeout} allow_redirects: {allow_redirects} options: {option_names(kwargs)}"
     )
     method = get_http_method(http_method)
-    response = method(test_url, verify=verify, timeout=timeout, allow_redirects=allow_redirects, **kwargs)
+    call = {"verify": verify, "timeout": timeout, "allow_redirects": allow_redirects, **kwargs}
+    cassette = active_cassette()
+    with trace_request(http_method.lower().removeprefix(SESSION_PREFIX), test_url) as span:
+        if cassette is None:
+            response = method(test_url, **call)
+        else:
+            shared = _session if http_method.lower().startswith(SESSION_PREFIX) else None
+            response = send_through_cassette(cassette, method, http_method.lower(), shared, test_url, call)
+        note_status(span, response.status_code)
     return response
 
 

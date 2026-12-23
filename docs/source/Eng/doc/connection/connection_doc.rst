@@ -63,8 +63,38 @@ later runs to make tests offline-deterministic.
 
    replay_or_record(cassette, "GET", "https://x.invalid", "", perform_request, extract)
 
+For a whole run
+---------------
+
+The override and the cassette can be switched on without wrapping requests in Python: in an action file with
+``AT_set_dns_override`` and ``AT_use_cassette``, on the command line with ``--dns`` and ``--cassette``, or from
+Python with ``set_dns_override`` and ``use_cassette`` (``cassette_in_use`` for a ``with`` block).
+
+.. code-block:: bash
+
+   apitestka run tests/ --cassette tape.json                          # answer from it, record what it lacks
+   apitestka run tests/ --cassette tape.json --cassette-mode replay   # never use the network
+   apitestka run tests/ --cassette tape.json --cassette-mode record   # send everything again
+   apitestka run tests/ --dns api.example.invalid=127.0.0.1
+
+What to know about a cassette in use:
+
+* It covers the ``requests``, ``httpx`` and GraphQL backends. WebSocket, SSE and gRPC go to the network.
+* A request is recognised by its method, URL and body. Headers are not compared, and each request has one
+  response: polling a URL gets the same answer every time, and the same URL with another token gets the first
+  answer. Use a second cassette for those.
+* Request headers are not stored and ``Set-Cookie`` values are masked. URLs, request bodies and response bodies
+  are stored as they are, so record with test accounts and look through a cassette before sharing it.
+* A request whose body is a stream is refused, because it could be read only once.
+
+With a DNS override the certificate and the ``Host`` header still go by the original name.
+
 Executor commands
 -----------------
 
+* ``AT_use_cassette`` (``file_path``, ``mode``: ``auto``, ``replay`` or ``record``)
+* ``AT_stop_cassette``
+* ``AT_set_dns_override`` (``mapping``)
+* ``AT_clear_dns_override``
 * ``AT_cassette_lookup``
 * ``AT_cassette_record``
