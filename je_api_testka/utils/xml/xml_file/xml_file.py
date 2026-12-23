@@ -18,13 +18,12 @@ _PARSE_ERRORS = (ElementTree.ParseError, DefusedXmlException)
 
 def reformat_xml_file(xml_string: str) -> str:
     """
-    將 XML 字串重新排版為易讀格式
-    Reformat XML string into pretty-printed format
+    Format XML text with indentation.
 
-    :param xml_string: 原始 XML 字串 / Raw XML string
-    :return: 格式化後的 XML 字串 / Pretty-printed XML string
-    :raises APITesterXMLException: for malformed XML, or XML that defusedxml refuses
-        (entity expansion, external entities, DTDs); the parser's error is the cause.
+    :param xml_string: the XML text, not a path.
+    :return: the formatted text.
+    :raises APITesterXMLException: for malformed XML, or XML that defusedxml refuses (entity expansion, external
+        entities, DTDs); the parser's error is the cause.
     """
     try:
         dom = minidom.parseString(xml_string)
@@ -34,18 +33,12 @@ def reformat_xml_file(xml_string: str) -> str:
 
 
 class XMLParser:
-    """
-    XML 解析器類別，用來處理字串或檔案形式的 XML
-    XML parser class to handle XML from string or file
-    """
+    """Parses XML from text or from a file."""
 
     def __init__(self, xml_string: str, xml_type: str = "string"):
         """
-        初始化 XMLParser
-        Initialize XMLParser
-
-        :param xml_string: 完整 XML 字串或檔案路徑 / Full XML string or file path
-        :param xml_type: "file" 或 "string"，決定解析來源 / "file" or "string" to specify source type
+        :param xml_string: the XML text, or the path of a file.
+        :param xml_type: ``string`` or ``file``.
         """
         apitestka_logger.info(f"Init XMLParser length: {len(xml_string)} xml_type: {xml_type}")
         self.element_tree = _WriterElementTree
@@ -66,13 +59,7 @@ class XMLParser:
             self.xml_parser_from_file()
 
     def xml_parser_from_string(self, **kwargs):
-        """
-        從字串解析 XML
-        Parse XML from string
-
-        :param kwargs: 額外參數 / Additional parameters
-        :return: XML 根節點 / XML root element
-        """
+        """Parse the text and return its root element."""
         apitestka_logger.info(f"XMLParser xml_parser_from_string kwargs: {kwargs}")
         try:
             self.xml_root = ElementTree.fromstring(self.xml_string, **kwargs)
@@ -81,13 +68,7 @@ class XMLParser:
         return self.xml_root
 
     def xml_parser_from_file(self, **kwargs):
-        """
-        從檔案解析 XML
-        Parse XML from file
-
-        :param kwargs: 額外參數 / Additional parameters
-        :return: XML 根節點 / XML root element
-        """
+        """Parse the file and return its root element."""
         apitestka_logger.info(f"XMLParser xml_parser_from_file kwargs: {kwargs}")
         try:
             self.tree = ElementTree.parse(self.xml_string, **kwargs)
@@ -99,11 +80,10 @@ class XMLParser:
 
     def write_xml(self, write_xml_filename: str, write_content: str):
         """
-        將 XML 字串寫入檔案
-        Write XML string into file
+        Write XML text to a file.
 
-        :param write_xml_filename: 輸出檔案名稱 / Output file name
-        :param write_content: 要寫入的 XML 內容 / XML content to write
+        :param write_xml_filename: path of the file.
+        :param write_content: the XML text.
         """
         write_content = write_content.strip()
         content = ElementTree.fromstring(write_content)

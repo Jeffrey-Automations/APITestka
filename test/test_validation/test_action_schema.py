@@ -48,8 +48,9 @@ def test_every_command_is_described():
     names = {entry["const"]: entry["description"]
              for entry in action_file_schema()["definitions"]["action"]["items"][0]["oneOf"]}
     assert set(names) == set(executor.event_dict)
-    assert names["AT_test_api_method"].startswith("Test API method")
+    assert names["AT_test_api_method"].startswith("Send a request with requests")
     assert [name for name, text in names.items() if not text.isascii()] == []
+    assert [name for name, text in names.items() if name.startswith("AT_") and not text] == []
 
 
 def test_python_objects_and_own_commands():

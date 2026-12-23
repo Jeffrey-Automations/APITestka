@@ -30,6 +30,7 @@ class RetryPolicy:
     retry_on: Tuple[Type[BaseException], ...] = field(default_factory=lambda: (Exception,))
 
     def compute_delay(self, attempt: int) -> float:
+        """Seconds to wait after the given attempt, counted from 1."""
         delay = self.initial_delay_seconds * (self.backoff_factor ** max(attempt - 1, 0))
         delay = min(delay, self.max_delay_seconds)
         if self.jitter:

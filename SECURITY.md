@@ -30,8 +30,12 @@ promise.
 
 The log, under the home directory or at ``APITESTKA_LOG_FILE``, names commands,
 methods, URLs and errors. Header values, bodies and variables are left out and
-credentials in URLs are masked. Reports are different: they hold what was sent
-and received, so treat a saved report as confidential.
+credentials in URLs are masked.
+
+Reports mask what goes by a credential's name (passwords, tokens, API keys) and
+all cookie values. A secret under another name, or in a URL path, stays visible,
+and ``apitestka run --show-secrets`` turns the masking off. Cassettes hold URLs
+and bodies as they are. Look through both before you share them.
 
 TLS certificate verification stays on unless the caller turns it off.
 
@@ -39,3 +43,6 @@ The package gate is closed: an action list can import only the packages that
 ``executor.allow_packages``, ``apitestka run --allow-package`` or
 ``APITESTKA_ALLOWED_PACKAGES`` allow. Allowing ``os`` or ``subprocess`` lets an
 action list run any program.
+
+The socket server runs the actions of anyone who can connect to it. Set
+``APITESTKA_SOCKET_TOKEN``, and keep it on ``localhost`` or a trusted network.

@@ -18,29 +18,22 @@ _json_file = ActionJsonFile(JsonFileSettings(
 
 def read_action_json(json_file_path: str) -> Any:
     """
-    讀取 JSON 檔案並轉換為字典
-    Read JSON file and convert to dictionary
+    Read a JSON file as UTF-8.
 
-    The file is read as UTF-8. A missing file, an unreadable one or invalid JSON raises
-    :class:`APITesterJsonException` (the cause is chained), instead of returning ``None`` or
-    leaking the underlying error.
-
-    :param json_file_path: JSON 檔案路徑 / Path to JSON file
-    :return: JSON 內容 / Parsed JSON content
+    :param json_file_path: path of the file.
+    :return: what the file holds.
+    :raises APITesterJsonException: when the file is missing, cannot be read or is not JSON; the cause is chained.
     """
     return _json_file.read(json_file_path)
 
 
 def write_action_json(json_save_path: str, action_json: Any) -> None:
     """
-    將動作清單寫入 JSON 檔案
-    Write action list into JSON file
+    Write actions, or any other JSON value, as UTF-8 with non-ASCII text kept as it is.
 
-    The file is written as UTF-8 with non-ASCII text kept as is. A write failure or data that
-    cannot be serialised raises :class:`APITesterJsonException` with the cause chained, and data that
-    cannot be serialised leaves the file as it was.
-
-    :param json_save_path: JSON 儲存路徑 / Path to save JSON file
-    :param action_json: 包含動作的 JSON 結構 / JSON structure containing actions
+    :param json_save_path: path of the file.
+    :param action_json: what to write.
+    :raises APITesterJsonException: when the file cannot be written, or the value is no JSON; the file is then left
+        as it was, and the cause is chained.
     """
     _json_file.write(json_save_path, action_json)

@@ -29,9 +29,9 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/Integration-Automation/APITestka"
+Homepage = "https://github.com/Jeffrey-Automations/APITestka"
 Documentation = "https://apitestka.readthedocs.io/en/latest/"
-Code = "https://github.com/Integration-Automation/APITestka"
+Code = "https://github.com/Jeffrey-Automations/APITestka"
 
 [project.readme]
 file = "README.md"

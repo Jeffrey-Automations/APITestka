@@ -1,104 +1,130 @@
-==========
-報告產生
-==========
+====
+報告
+====
 
-報告從全域的 ``test_record_instance`` 產生，所有測試結果會自動記錄。
+報告呈現的是\ :doc:`測試紀錄 <../test_record/test_record_doc>`\ 的內容。最簡單的做法是在執行時加上選項：
 
-支援格式：**HTML**、**JSON**、**XML**。
+.. code-block:: bash
 
-報告裡的憑證
-------------
+   apitestka run tests/ --report html:run --report junit:junit.xml
 
-每種報告都會遮罩以憑證命名的值（``password``、``access_token``、``client_secret``、``X-Api-Key``、
-``Authorization`` 等），範圍包括標頭、URL，以及 JSON、表單、XML 與純文字內容；Cookie 的值一律遮罩。測試紀錄本身
-不變。以其他名稱出現、或寫在 URL 路徑裡的機密無法和一般資料區分，仍會顯示，分享報告前請先看過。
+.. list-table::
+   :header-rows: 1
+   :widths: 15 19 34 33
+
+   * - 格式
+     - ``--report``
+     - Python
+     - 檔案
+   * - HTML 頁面
+     - ``html:run``
+     - ``generate_html_report("run")``
+     - ``run.html``
+   * - JSON
+     - ``json:run``
+     - ``generate_json_report("run")``
+     - ``run_success.json``、``run_failure.json``
+   * - XML
+     - ``xml:run``
+     - ``generate_xml_report("run")``
+     - ``run_success.xml``、``run_failure.xml``
+   * - JUnit，給 CI 系統
+     - ``junit:junit.xml``
+     - ``generate_junit_report("junit.xml")``
+     - ``junit.xml``
+   * - Markdown，用於留言
+     - ``markdown:run.md``
+     - ``generate_markdown_report("run.md")``
+     - ``run.md``
+   * - Allure 結果
+     - ``allure:allure-results``
+     - ``generate_allure_report("allure-results")``
+     - 給 ``allure generate`` 的資料夾
+   * - shields.io 徽章
+     - 
+     - ``generate_badge("badge.json")``
+     - ``badge.json``
+
+.. code-block:: python
+
+   from je_api_testka import generate_html_report, generate_json_report, generate_xml_report
+   from je_api_testka.utils.generate_report.allure_report import generate_allure_report
+   from je_api_testka.utils.generate_report.badge import generate_badge
+   from je_api_testka.utils.generate_report.junit_report import generate_junit_report
+   from je_api_testka.utils.generate_report.markdown_report import generate_markdown_report
+
+除了 Allure 結果之外，報告的資料夾必須已經存在。報告寫不出來時會丟出 ``OSError``。``apitestka summary run`` 會印出已存 JSON 報告的
+筆數與最近的失敗。
+
+憑證
+----
+
+所有報告都會遮罩名稱像憑證的內容（``password``、``access_token``、``client_secret``、``X-Api-Key``、``Authorization`` 等），範圍包括標頭、
+URL，以及 JSON、表單、XML 或純文字內容，還有所有 cookie 的值。使用其他名稱的機密，或寫在 URL 路徑裡的機密，看起來與一般資料無異，
+因此仍會顯示，所以分享報告之前請先看過。
 
 .. code-block:: python
 
    from je_api_testka import set_report_masking
 
-   set_report_masking(False)   # 或:apitestka run tests/ --report html:run --show-secrets
+   set_report_masking(False)          # or: apitestka run tests/ --report html:run --show-secrets
 
-報告無法寫入時會拋出 ``OSError``。
+動作檔無法關閉遮罩。
 
-HTML 報告
----------
-
-.. code-block:: python
-
-   from je_api_testka import test_api_method_requests, generate_html_report
-
-   test_api_method_requests("get", "http://httpbin.org/get")
-   test_api_method_requests("post", "http://httpbin.org/post")
-
-   # 產生 "my_report.html"，包含成功/失敗表格
-   generate_html_report("my_report")
-
-JSON 報告
----------
+比較兩次執行
+------------
 
 .. code-block:: python
 
-   from je_api_testka import test_api_method_requests, generate_json_report
+   from je_api_testka.utils.generate_report.run_diff import diff_runs
 
-   test_api_method_requests("get", "http://httpbin.org/get")
+   change = diff_runs("yesterday_failure.json", "today_failure.json")
+   change.new_failures, change.new_passes, change.still_failing
 
-   # 產生 "my_report_success.json" 和 "my_report_failure.json"
-   generate_json_report("my_report")
+趨勢
+----
 
-XML 報告
---------
+``apitestka trend`` 會依端點儲存每次執行的回應時間，並指出哪個端點變慢了：
 
-.. code-block:: python
+.. code-block:: bash
 
-   from je_api_testka import test_api_method_requests, generate_xml_report
+   apitestka run tests/ --report json:run
+   apitestka trend record --report run_success.json --label build-128 --openapi openapi.json
+   apitestka trend check                          # exit status 1 when an endpoint became slow
+   apitestka trend report -o trends.html
 
-   test_api_method_requests("get", "http://httpbin.org/get")
+端點是方法加上去除識別碼的路徑：有給 OpenAPI 文件時使用文件的模板，否則 ``/items/42`` 會變成 ``/items/{id}``。資料庫是
+``apitestka_trend.sqlite``；``apitestka trend --db FILE ...`` 可以指定另一個。
 
-   # 產生 "my_report_success.xml" 和 "my_report_failure.xml"
-   generate_xml_report("my_report")
+最近一次執行會和之前各次的中位數比較。以下條件全部成立時，端點才算變慢：
 
-搭配 Executor 使用
--------------------
+.. list-table::
+   :header-rows: 1
+   :widths: 18 15 71
 
-.. code-block:: python
+   * - ``check`` 的選項
+     - 預設
+     - 說明
+   * - ``--metric``
+     - ``p95_ms``
+     - 比較的項目：也可以是 ``mean_ms``、``p50_ms``、``max_ms``
+   * - ``--window``
+     - 20
+     - 計入多少次先前的執行
+   * - ``--min-history``
+     - 5
+     - 開始判斷前需要的執行次數
+   * - ``--min-increase``
+     - 0.2
+     - 至少比中位數慢 20 %
+   * - ``--min-delta-ms``
+     - 5
+     - 而且至少慢 5 毫秒
+   * - ``--threshold``
+     - 3.5
+     - 而且超出平常的分布這麼多：``0.6745 * (value - median) / MAD``，MAD 是中位數絕對偏差
 
-   from je_api_testka import execute_action, generate_html, generate_html_report
-
-   test_action_list = [
-       ["AT_test_api_method", {
-           "http_method": "get",
-           "test_url": "http://httpbin.org/get",
-           "headers": {
-               "x-requested-with": "XMLHttpRequest",
-               "Content-Type": "application/x-www-form-urlencoded",
-           }
-       }],
-       ["AT_test_api_method", {
-           "http_method": "post",
-           "test_url": "http://httpbin.org/post",
-           "params": {"task": "new task"},
-           "result_check_dict": {"status_code": 200}
-       }]
-   ]
-
-   execute_action(test_action_list)
-   generate_html()
-   generate_html_report()
-
-回應時間趨勢與異常偵測
-----------------------
-
-``record_endpoint_latencies`` 把每次執行各端點的延遲（樣本數、平均、p50、p95、最大值，單位毫秒）存進趨勢
-資料庫，也就是 ``record_current_run`` 用的那個 SQLite 檔。端點是 method 加上路徑樣板：有給 ``templates``
-時用路徑對到的 OpenAPI 樣板，否則把看起來像識別碼的路徑段一般化（``/items/42`` 變成 ``/items/{id}``）。
-紀錄來自目前的測試紀錄加上存下的 JSON 報告；沒有計時的紀錄會被忽略。
-
-``detect_latency_anomalies`` 拿最近一次執行的每個端點，和它先前最多 ``window`` 次（預設 20）執行的中位數與
-中位數絕對偏差（MAD）比較；要有 ``min_history``（預設 5）次才開始判斷。最新值比中位數高至少
-``min_increase``（20 %）與 ``min_delta_ms``（5 ms），且 robust z-score ``0.6745 * (value - median) / MAD``
-超過 ``threshold``（3.5）時算異常；歷史沒有離散度時只看增幅。只標出變慢。``generate_trend_report`` 寫出
-附判定結果與各端點 sparkline 的 HTML 表格。
+先前各次時間完全相同時，只看兩個增加量的條件。變快的端點不會列出。
 
 .. code-block:: python
 
@@ -107,34 +133,30 @@ XML 報告
    )
    from je_api_testka.utils.generate_report.trend_report import generate_trend_report
 
-   record_endpoint_latencies("trend.sqlite", run_label="build-128", templates=openapi["paths"])
+   record_endpoint_latencies("trend.sqlite", run_label="build-128")
    for verdict in detect_latency_anomalies("trend.sqlite", AnomalyPolicy(metric="p95_ms")):
        print(verdict.endpoint, verdict.status, verdict.latest, verdict.baseline_median)
-   assert_no_latency_anomalies("trend.sqlite")          # raises APIAssertException on an anomaly
+   assert_no_latency_anomalies("trend.sqlite")
    generate_trend_report("trends.html", "trend.sqlite")
 
-.. code-block:: bash
+在動作檔裡，``policy`` 接受相同的欄位：
 
-   apitestka trend record --report run_success.json --label build-128 --openapi openapi.json
-   apitestka trend check --metric p95_ms --window 20 --min-history 5 --threshold 3.5
-   apitestka trend report -o trends.html
+.. code-block:: json
 
-JSON action：``AT_record_endpoint_latencies``、``AT_detect_latency_anomalies``、
-``AT_assert_no_latency_anomalies``（有異常時該 action 失敗）與 ``AT_generate_trend_report``；
-``policy`` 以物件傳入 ``AnomalyPolicy`` 的欄位。
+   ["AT_assert_no_latency_anomalies", {"db_path": "trend.sqlite", "policy": {"metric": "p95_ms", "window": 10}}]
+
+``trend_store`` 的 ``record_current_run("trend.sqlite")`` 與 ``list_trend_rows("trend.sqlite")`` 則只保留每次執行的筆數。
 
 追蹤
 ----
 
-安裝 ``otel`` extra 後，``requests``、``httpx`` 與 GraphQL 後端的每個請求都可以是一個 OpenTelemetry span，帶有
-``http.method``、``http.url``（憑證會遮蔽）與 ``http.status_code``；4xx、5xx 以及沒有得到回應的請求會標記為錯誤。
+安裝 ``otel`` extra 後，每個 ``requests``、``httpx`` 與 GraphQL 請求都可以成為 OpenTelemetry span，帶有 ``http.method``、
+``http.url``\ （憑證已遮罩）與 ``http.status_code``。4xx、5xx 與沒有得到回應的請求會標記為錯誤。
 
 .. code-block:: bash
 
-   APITESTKA_OTEL=1 opentelemetry-instrument apitestka run tests/   # span 送到現有的 provider
-   APITESTKA_OTEL=console apitestka run tests/                      # 印出來
-   APITESTKA_OTEL=otlp apitestka run tests/                         # 需要 opentelemetry-exporter-otlp-proto-http
+   APITESTKA_OTEL=1 opentelemetry-instrument apitestka run tests/     # to the provider that is in place
+   APITESTKA_OTEL=console apitestka run tests/                        # printed
+   APITESTKA_OTEL=otlp apitestka run tests/                           # to a collector
 
-``console`` 與 ``otlp`` 只在沒有 tracer provider 時才會建立。action 檔用 ``AT_enable_tracing``（``exporter`` 可省略）
-與 ``AT_disable_tracing``；Python 則用 ``je_api_testka.utils.observability.otel_hooks`` 的 ``enable_tracing`` 與
-``disable_tracing``。
+``console`` 與 ``otlp`` 只在沒有 provider 時才會建立一個。在動作檔裡可以用 ``AT_enable_tracing`` 與 ``AT_disable_tracing``。

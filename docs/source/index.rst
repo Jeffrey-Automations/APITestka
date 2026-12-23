@@ -1,30 +1,24 @@
-==========================================
-APITestka Documentation
-==========================================
+=========
+APITestka
+=========
 
-**APITestka** is a lightweight, cross-platform framework for automated API testing.
-It supports HTTP/HTTPS, SOAP/XML, and JSON, with high-performance request execution,
-detailed reporting, and flexible CLI scripting.
+APITestka is a Python framework for automated API tests: HTTP, GraphQL, WebSocket, Server-Sent Events and gRPC, written as JSON
+files or in Python, and run from the command line, pytest, CI or a window.
 
-.. note::
+.. code-block:: bash
 
-   - **PyPI:** https://pypi.org/project/je_api_testka/
-   - **GitHub:** https://github.com/Integration-Automation/APITestka
+   pip install je_api_testka
+
+* English: :doc:`User Guide <Eng/Eng_index>`
+* 中文：:doc:`使用指南 <Zh/Zh_index>`
+* :doc:`API Reference <API/API_index>`
+* `PyPI <https://pypi.org/project/je_api_testka/>`__
+* `GitHub <https://github.com/Jeffrey-Automations/APITestka>`__
 
 .. toctree::
+   :hidden:
    :maxdepth: 2
-   :caption: English Documentation
 
    Eng/Eng_index
-
-.. toctree::
-   :maxdepth: 2
-   :caption: 中文文件
-
    Zh/Zh_index
-
-.. toctree::
-   :maxdepth: 2
-   :caption: API Reference
-
    API/API_index

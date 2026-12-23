@@ -42,6 +42,14 @@ class FaultInjector:
                   failure_probability: Optional[float] = None,
                   failure_status: Optional[int] = None,
                   failure_body: Optional[str] = None) -> None:
+        """
+        Change the settings that are given and keep the others.
+
+        :param latency_seconds: wait before every answer.
+        :param failure_probability: share of requests, 0 to 1, that get the failure instead.
+        :param failure_status: status of the failure.
+        :param failure_body: body of the failure.
+        """
         if latency_seconds is not None:
             self.latency_seconds = max(latency_seconds, 0.0)
         if failure_probability is not None:

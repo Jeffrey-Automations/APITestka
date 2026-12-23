@@ -41,9 +41,15 @@ class DynamicRouter:
 
     def add(self, predicate: Callable[[Any], bool],
             responder: Callable[[Any], ResponseTuple], name: str = "") -> None:
+        """
+        Add a rule: the first one whose ``predicate`` accepts the request answers it.
+
+        :param responder: returns the body, the status and the headers.
+        """
         self.rules.append(DynamicRule(predicate=predicate, responder=responder, name=name))
 
     def dispatch(self) -> Response:
+        """Answer the current Flask request with the first rule that fits, or with 404."""
         for rule in self.rules:
             try:
                 if rule.predicate(request):

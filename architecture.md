@@ -45,7 +45,7 @@ CLI, a TCP socket server, an MCP server, a pytest plugin and an optional PySide6
 | `je_api_testka/gui/` | Optional PySide6 GUI (`gui` extra). `main_widget.APITestkaWidget`: sidebar with grouped pages (`gui/pages/`), environment picker, log panel, shortcuts. `main_window.APITestkaUI`: View, Language and Theme menus, settings (theme, language, geometry only). Shared parts: `widgets.py` (`BasePage` with notice and `run_task`), `tables.py`, `theme.py`, `tasks.py` (`TaskThread` works on a daemon thread, so a page can be rebuilt or the window closed mid-task), `json_highlighter.py`. Qt-free models: `request_model`, `check_model`, `run_model`, `import_model`, `records_model`, `env_manager_model`, `history_panel`. Four languages with the same keys (`language_wrapper/`) |
 | `apitestka_driver/` | Prebuilt socket-server driver (script plus Windows and Linux binaries) |
 | `test/` | pytest suite with one `test_<area>/` per package. Shared fixtures are in `test/conftest.py`. The root `conftest.py` keeps source files out of collection |
-| `docs/source/` | Sphinx docs (`Eng/`, `Zh/`, `API/`) |
+| `docs/source/` | Sphinx docs: the guide in `Eng/` and `Zh/` with the same pages, and `API/`, made from the docstrings. `test/test_docs/` checks them and the READMEs against the code |
 
 ## 3. Entry points and public interfaces
 
@@ -192,7 +192,7 @@ MCP host → apitestka-mcp → build_server → dispatch_tool(name, args) → AP
   from `<report_name>.json`: `totals.requests`, `totals.failure_rate`, `latency_overall.p95_ms`, because
   LoadDensity exits with 0 even when an action fails. `test/test_integrations/test_load_density.py` checks this
   side against a stand-in package that follows the contract; LoadDensity lists APITestka in its own §6.
-- **ActionCore (this repo depends on it)**: `je_action_core` (Integration-Automation/ActionCore) holds the executor,
+- **ActionCore (this repo depends on it)**: `je_action_core` (Jeffrey-Automations/ActionCore) holds the executor,
   command registry, package manager and gate, callback executor, action-file reading and writing, file listing and
   the TCP action server. APITestka uses all of them, with these settings:
   - **executor**: document key `api_testka`, `executor_list_error` for every bad list, `LegacyActionParser` with

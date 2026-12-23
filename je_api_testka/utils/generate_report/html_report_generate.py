@@ -143,10 +143,9 @@ __ROWS__
 
 def generate_html() -> Tuple[List, List]:
     """
-    生成 HTML 片段，包含成功與失敗的測試紀錄
-    Generate HTML fragments including success and failure test records
+    The test record as HTML fragments.
 
-    :return: (success_list, failure_list)
+    :return: one list for passed and one for failed requests.
     """
     apitestka_logger.info("html_report_generate.py generate_html")
     successes, failures = success_records(), failure_records()
@@ -162,12 +161,10 @@ def generate_html() -> Tuple[List, List]:
 
 def generate_html_report(html_file_name: str = "default_name") -> None:
     """
-    生成完整 HTML 報告並寫入檔案
-    Generate full HTML report and write to file
+    Write the test record as an HTML page.
 
-    :param html_file_name: 儲存的檔案名稱 (不含副檔名)
-                           File name to save (without extension)
-    :raises OSError: 無法寫入檔案 / when the file cannot be written
+    :param html_file_name: path without ``.html``; the folder must exist.
+    :raises OSError: when the file cannot be written.
     """
     apitestka_logger.info(f"html_report_generate.py generate_html_report html_file_name: {html_file_name}")
     success_list, failure_list = generate_html()

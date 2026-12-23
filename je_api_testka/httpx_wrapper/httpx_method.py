@@ -128,10 +128,19 @@ def test_api_method_httpx(http_method: str, test_url: str, record_request_info: 
                           verify: bool = True, timeout: int = 5,
                           **kwargs) -> dict[str, Response | dict[str, str]] | None:
     """
-    測試 API 方法，記錄請求與回應，並可進行結果檢查
-    Test API method, record request/response, and optionally check result
+    Send a request with ``httpx``, check the answer and record it.
 
-    A 4xx or 5xx response is a failure unless ``result_check_dict["status_code"]`` expects it.
+    :param http_method: ``get``, ``post``, ``put``, ``patch``, ``delete``, ``head`` or ``options``.
+    :param test_url: the URL to send the request to.
+    :param record_request_info: keep a passed request in the test record; failures are always kept.
+    :param clean_record: empty the test record first.
+    :param result_check_dict: what must hold, see the guide on checks. A status of 400 or more is a failure
+        unless ``status_code`` expects it.
+    :param verify: check the server's certificate, or a file with the certificates to trust.
+    :param timeout: seconds to wait.
+    :param kwargs: any option of ``httpx.request``; also ``cert`` and ``proxies``.
+    :return: ``{"response": ..., "response_data": {...}}``, or ``None`` when the request or a check failed; the
+        reason is then in the test record.
     """
     settings = {"record_request_info": record_request_info, "clean_record": clean_record,
                 "result_check_dict": result_check_dict}

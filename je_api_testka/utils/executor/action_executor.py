@@ -101,6 +101,7 @@ from je_api_testka.websocket_wrapper.websocket_method import test_api_method_web
 
 
 def _cassette_lookup(file_path: str, method: str, url: str, body: str = "") -> dict:
+    """The answer a cassette holds for a request, or an empty object."""
     cassette = Cassette(file_path)
     record = cassette.get(method, url, body)
     return record.__dict__ if record else {}
@@ -109,6 +110,7 @@ def _cassette_lookup(file_path: str, method: str, url: str, body: str = "") -> d
 def _cassette_record(file_path: str, method: str, url: str, request_body: str,
                      response_status: int, response_body: str,
                      response_headers: dict = None) -> None:
+    """Write one request and its answer to a cassette."""
     cassette = Cassette(file_path)
     cassette.put(CassetteRecord(
         method=method, url=url, request_body=request_body,
@@ -331,19 +333,16 @@ class Executor(ActionExecutor):
     @staticmethod
     def set_allow_arbitrary_packages(enabled: bool) -> None:
         """
-        允許或拒絕載入允許清單以外的套件（``AT_add_package_to_executor``）
-        Allow (True) or refuse (False) ``AT_add_package_to_executor`` and
-        ``AT_add_package_to_callback_executor`` for packages outside the allowlist. Python only,
-        never an action command, so an action file cannot open its own gate. Refused by default.
+        Allow (``True``) or refuse (``False``, the default) ``AT_add_package_to_executor`` and
+        ``AT_add_package_to_callback_executor`` for packages outside the allowlist.
+
+        Python only, never an action command, so an action file cannot open its own gate.
         """
         package_manager.set_allow_arbitrary_packages(enabled)
 
     @staticmethod
     def allow_packages(*packages: str) -> None:
-        """
-        把套件（連同子模組）加入 ``AT_add_package_to_executor`` 的允許清單
-        Add packages, and their submodules, to the allowlist of ``AT_add_package_to_executor``.
-        """
+        """Add packages, and their submodules, to the allowlist of ``AT_add_package_to_executor``."""
         package_manager.allow_packages(*packages)
 
 
@@ -355,11 +354,9 @@ package_manager.executor = executor
 
 def add_command_to_executor(command_dict: dict) -> None:
     """
-    新增自訂命令到 Executor
-    Add custom command to Executor
+    Add commands of your own to action files.
 
-    :param command_dict: 命令字典 (名稱: 函式)
-                         Command dictionary (name: function)
+    :param command_dict: function by command name; an existing command of that name is replaced.
     """
     apitestka_logger.info(f"action_executor.py add_command_to_executor commands: {sorted(command_dict)}")
     executor.add_command_to_executor(command_dict)
@@ -367,8 +364,11 @@ def add_command_to_executor(command_dict: dict) -> None:
 
 def execute_action(action_list: list) -> Any:
     """
-    對外提供的執行事件介面
-    Public interface to execute actions
+    Run a list of actions, or a dict with the keys ``api_testka`` and ``teardown``.
+
+    An action that fails does not stop the others.
+
+    :return: the result of every action, by its text.
     """
     apitestka_logger.info("action_executor.py execute_action")
     return executor.execute_action(action_list)
@@ -376,8 +376,10 @@ def execute_action(action_list: list) -> Any:
 
 def execute_files(execute_files_list: list) -> List[Any]:
     """
-    對外提供的執行檔案介面
-    Public interface to execute files
+    Run action files one after the other.
+
+    :param execute_files_list: paths of the files.
+    :return: the results of every file.
     """
     apitestka_logger.info(f"action_executor.py execute_files execute_files_list: {execute_files_list}")
     return executor.execute_files(execute_files_list)

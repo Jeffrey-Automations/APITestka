@@ -1,110 +1,131 @@
-=================
-Report Generation
-=================
+=======
+Reports
+=======
 
-Reports are generated from the global ``test_record_instance``,
-which automatically records all test results.
+A report shows what is in the :doc:`test record <../test_record/test_record_doc>`. The shortest way is an option of the run:
 
-Supported formats: **HTML**, **JSON**, **XML**.
+.. code-block:: bash
 
-Credentials in Reports
-----------------------
+   apitestka run tests/ --report html:run --report junit:junit.xml
 
-Every report masks what goes by a credential's name (``password``, ``access_token``, ``client_secret``,
-``X-Api-Key``, ``Authorization``...) in headers, URLs and JSON, form, XML or plain bodies, and all cookie values.
-The test record itself is not changed. A secret under another name, or in the path of a URL, cannot be told from
-data and stays visible, so look through a report before sharing it.
+.. list-table::
+   :header-rows: 1
+   :widths: 17 19 33 31
+
+   * - Format
+     - ``--report``
+     - Python
+     - Files
+   * - HTML page
+     - ``html:run``
+     - ``generate_html_report("run")``
+     - ``run.html``
+   * - JSON
+     - ``json:run``
+     - ``generate_json_report("run")``
+     - ``run_success.json``, ``run_failure.json``
+   * - XML
+     - ``xml:run``
+     - ``generate_xml_report("run")``
+     - ``run_success.xml``, ``run_failure.xml``
+   * - JUnit, for CI systems
+     - ``junit:junit.xml``
+     - ``generate_junit_report("junit.xml")``
+     - ``junit.xml``
+   * - Markdown, for a comment
+     - ``markdown:run.md``
+     - ``generate_markdown_report("run.md")``
+     - ``run.md``
+   * - Allure results
+     - ``allure:allure-results``
+     - ``generate_allure_report("allure-results")``
+     - A folder for ``allure generate``
+   * - shields.io badge
+     - 
+     - ``generate_badge("badge.json")``
+     - ``badge.json``
+
+.. code-block:: python
+
+   from je_api_testka import generate_html_report, generate_json_report, generate_xml_report
+   from je_api_testka.utils.generate_report.allure_report import generate_allure_report
+   from je_api_testka.utils.generate_report.badge import generate_badge
+   from je_api_testka.utils.generate_report.junit_report import generate_junit_report
+   from je_api_testka.utils.generate_report.markdown_report import generate_markdown_report
+
+The folder of a report must exist, except that of the Allure results. A report that cannot be written raises ``OSError``.
+``apitestka summary run`` prints the counts and the last failures of a saved JSON report.
+
+Credentials
+-----------
+
+Every report masks what goes by the name of a credential (``password``, ``access_token``, ``client_secret``, ``X-Api-Key``,
+``Authorization`` and similar) in headers, URLs and JSON, form, XML or plain bodies, and every cookie value. A secret under another
+name, or in the path of a URL, looks like data and stays visible, so look through a report before you share it.
 
 .. code-block:: python
 
    from je_api_testka import set_report_masking
 
-   set_report_masking(False)   # or: apitestka run tests/ --report html:run --show-secrets
+   set_report_masking(False)          # or: apitestka run tests/ --report html:run --show-secrets
 
-A report that cannot be written raises ``OSError``.
+An action file cannot turn the masking off.
 
-HTML Report
------------
-
-.. code-block:: python
-
-   from je_api_testka import test_api_method_requests, generate_html_report
-
-   test_api_method_requests("get", "http://httpbin.org/get")
-   test_api_method_requests("post", "http://httpbin.org/post")
-
-   # Generates "my_report.html" with success/failure tables
-   generate_html_report("my_report")
-
-JSON Report
------------
+Compare two runs
+----------------
 
 .. code-block:: python
 
-   from je_api_testka import test_api_method_requests, generate_json_report
+   from je_api_testka.utils.generate_report.run_diff import diff_runs
 
-   test_api_method_requests("get", "http://httpbin.org/get")
+   change = diff_runs("yesterday_failure.json", "today_failure.json")
+   change.new_failures, change.new_passes, change.still_failing
 
-   # Generates "my_report_success.json" and "my_report_failure.json"
-   generate_json_report("my_report")
+Trends
+------
 
-XML Report
-----------
+``apitestka trend`` stores the response times of each run per endpoint and says when one became slow:
 
-.. code-block:: python
+.. code-block:: bash
 
-   from je_api_testka import test_api_method_requests, generate_xml_report
+   apitestka run tests/ --report json:run
+   apitestka trend record --report run_success.json --label build-128 --openapi openapi.json
+   apitestka trend check                          # exit status 1 when an endpoint became slow
+   apitestka trend report -o trends.html
 
-   test_api_method_requests("get", "http://httpbin.org/get")
+An endpoint is the method and the path with its identifiers taken out: the template of the OpenAPI document when one is given,
+otherwise ``/items/42`` becomes ``/items/{id}``. The database is ``apitestka_trend.sqlite``; ``apitestka trend --db FILE ...`` names
+another one.
 
-   # Generates "my_report_success.xml" and "my_report_failure.xml"
-   generate_xml_report("my_report")
+The last run is compared with the median of the runs before it. An endpoint is slow when all of these hold:
 
-Using with Executor
--------------------
+.. list-table::
+   :header-rows: 1
+   :widths: 19 15 71
 
-Reports can also be generated within keyword-driven testing:
+   * - Option of ``check``
+     - Default
+     - Meaning
+   * - ``--metric``
+     - ``p95_ms``
+     - What to compare: also ``mean_ms``, ``p50_ms``, ``max_ms``
+   * - ``--window``
+     - 20
+     - How many earlier runs count
+   * - ``--min-history``
+     - 5
+     - Runs needed before anything is judged
+   * - ``--min-increase``
+     - 0.2
+     - At least 20 % slower than the median
+   * - ``--min-delta-ms``
+     - 5
+     - And at least 5 ms slower
+   * - ``--threshold``
+     - 3.5
+     - And this far outside the usual spread: ``0.6745 * (value - median) / MAD``, where MAD is the median absolute deviation
 
-.. code-block:: python
-
-   from je_api_testka import execute_action, generate_html, generate_html_report
-
-   test_action_list = [
-       ["AT_test_api_method", {
-           "http_method": "get",
-           "test_url": "http://httpbin.org/get",
-           "headers": {
-               "x-requested-with": "XMLHttpRequest",
-               "Content-Type": "application/x-www-form-urlencoded",
-           }
-       }],
-       ["AT_test_api_method", {
-           "http_method": "post",
-           "test_url": "http://httpbin.org/post",
-           "params": {"task": "new task"},
-           "result_check_dict": {"status_code": 200}
-       }]
-   ]
-
-   execute_action(test_action_list)
-   generate_html()
-   generate_html_report()
-
-Response-time trends and anomalies
-----------------------------------
-
-``record_endpoint_latencies`` stores each run's per-endpoint latency (sample count, mean, p50, p95 and max
-in milliseconds) in the trend database, the SQLite file ``record_current_run`` also uses. An endpoint is
-the method plus the path template: the OpenAPI template the path matches when ``templates`` are given,
-otherwise the path with identifier-like segments generalized (``/items/42`` becomes ``/items/{id}``).
-Records come from the current test record plus saved JSON reports; records without a timing are ignored.
-
-``detect_latency_anomalies`` judges every endpoint of the latest run against the median and the median
-absolute deviation (MAD) of up to ``window`` previous runs (default 20; ``min_history``, default 5, are
-needed before judging). The latest value is an anomaly when it is at least ``min_increase`` (20 %) and
-``min_delta_ms`` (5 ms) above the median and its robust z-score ``0.6745 * (value - median) / MAD`` is
-above ``threshold`` (3.5). A history with no spread needs only the increase. Only slowdowns are flagged.
-``generate_trend_report`` writes an HTML table with the verdicts and a sparkline per endpoint.
+When earlier runs all took the same time, only the two increases count. An endpoint that became faster is never reported.
 
 .. code-block:: python
 
@@ -113,35 +134,31 @@ above ``threshold`` (3.5). A history with no spread needs only the increase. Onl
    )
    from je_api_testka.utils.generate_report.trend_report import generate_trend_report
 
-   record_endpoint_latencies("trend.sqlite", run_label="build-128", templates=openapi["paths"])
+   record_endpoint_latencies("trend.sqlite", run_label="build-128")
    for verdict in detect_latency_anomalies("trend.sqlite", AnomalyPolicy(metric="p95_ms")):
        print(verdict.endpoint, verdict.status, verdict.latest, verdict.baseline_median)
-   assert_no_latency_anomalies("trend.sqlite")          # raises APIAssertException on an anomaly
+   assert_no_latency_anomalies("trend.sqlite")
    generate_trend_report("trends.html", "trend.sqlite")
 
-.. code-block:: bash
+In action files, ``policy`` takes the same fields:
 
-   apitestka trend record --report run_success.json --label build-128 --openapi openapi.json
-   apitestka trend check --metric p95_ms --window 20 --min-history 5 --threshold 3.5
-   apitestka trend report -o trends.html
+.. code-block:: json
 
-JSON actions: ``AT_record_endpoint_latencies``, ``AT_detect_latency_anomalies``,
-``AT_assert_no_latency_anomalies`` (fails the action on an anomaly) and ``AT_generate_trend_report``;
-``policy`` takes the ``AnomalyPolicy`` fields as an object.
+   ["AT_assert_no_latency_anomalies", {"db_path": "trend.sqlite", "policy": {"metric": "p95_ms", "window": 10}}]
+
+``record_current_run("trend.sqlite")`` and ``list_trend_rows("trend.sqlite")`` of ``trend_store`` keep only the counts of each run.
 
 Tracing
 -------
 
-With the ``otel`` extra, every request of the ``requests``, ``httpx`` and GraphQL backends can be an OpenTelemetry
-span. It carries ``http.method``, ``http.url`` (credentials masked) and ``http.status_code``; a 4xx or 5xx, and a
-request that got no answer, is marked as an error.
+With the ``otel`` extra, every ``requests``, ``httpx`` and GraphQL request can be an OpenTelemetry span with ``http.method``, ``http.url``
+(credentials masked) and ``http.status_code``. A 4xx or 5xx, and a request without an answer, is marked as an error.
 
 .. code-block:: bash
 
-   APITESTKA_OTEL=1 opentelemetry-instrument apitestka run tests/   # the provider in place gets the spans
-   APITESTKA_OTEL=console apitestka run tests/                      # print them
-   APITESTKA_OTEL=otlp apitestka run tests/                         # needs opentelemetry-exporter-otlp-proto-http
+   APITESTKA_OTEL=1 opentelemetry-instrument apitestka run tests/     # to the provider that is in place
+   APITESTKA_OTEL=console apitestka run tests/                        # printed
+   APITESTKA_OTEL=otlp apitestka run tests/                           # to a collector
 
-``console`` and ``otlp`` set up a tracer provider only when there is none. In an action file use
-``AT_enable_tracing`` (``exporter`` is optional) and ``AT_disable_tracing``; in Python, ``enable_tracing`` and
-``disable_tracing`` from ``je_api_testka.utils.observability.otel_hooks``.
+``console`` and ``otlp`` set up a provider only when there is none. ``AT_enable_tracing`` and ``AT_disable_tracing`` do the same in an
+action file.

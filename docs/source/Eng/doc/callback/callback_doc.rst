@@ -1,41 +1,45 @@
-=================
-Callback Executor
-=================
+=========
+Callbacks
+=========
 
-Execute a callback function after an API test completes:
+``callback_executor`` runs a command and then a function of yours:
 
 .. code-block:: python
 
    from je_api_testka import callback_executor
 
-   def my_callback(message):
-       print(f"Callback: {message}")
 
-   callback_executor.callback_function(
+   def tell(message: str) -> None:
+       print(message)
+
+
+   result = callback_executor.callback_function(
        trigger_function_name="AT_test_api_method",
-       callback_function=my_callback,
-       callback_function_param={"message": "Test done!"},
+       callback_function=tell,
+       callback_function_param={"message": "request sent"},
        callback_param_method="kwargs",
        http_method="get",
-       test_url="http://httpbin.org/get"
+       test_url="https://httpbin.org/get",
    )
-
-Parameters
-----------
 
 .. list-table::
    :header-rows: 1
-   :widths: 30 70
+   :widths: 32 68
 
    * - Parameter
-     - Description
+     - Meaning
    * - ``trigger_function_name``
-     - Function to trigger (must be in the executor's ``event_dict``)
+     - The command to run
    * - ``callback_function``
-     - Function to call after trigger completes
+     - The function to call afterwards
    * - ``callback_function_param``
-     - Parameters for the callback function (dict)
+     - Its arguments: a dict for ``kwargs``, a list for ``args``
    * - ``callback_param_method``
-     - Parameter passing method: ``"kwargs"`` or ``"args"``
-   * - ``**kwargs``
-     - Parameters passed to the trigger function
+     - ``kwargs`` (default) or ``args``
+   * - Any other keyword
+     - An argument of the command
+
+It returns the result of the command. The callback is called after a request that failed as well; ``result`` is ``None`` then.
+
+For something that should happen in an action file, add a command with ``add_command_to_executor`` instead, see
+:doc:`Action files <../executor/executor_doc>`.

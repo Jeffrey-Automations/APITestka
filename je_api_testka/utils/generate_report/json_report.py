@@ -24,10 +24,9 @@ def _success_entry(record: Mapping[str, Any]) -> Dict[str, str]:
 
 def generate_json() -> Tuple[Dict, Dict]:
     """
-    生成 JSON 格式的測試紀錄，分為成功與失敗
-    Generate JSON formatted test records, separated into success and failure
+    The test record as dicts.
 
-    :return: (success_dict, failure_dict)
+    :return: one dict for passed and one for failed requests.
     """
     apitestka_logger.info("json_report.py generate_json")
     successes, failures = success_records(), failure_records()
@@ -45,12 +44,10 @@ def generate_json() -> Tuple[Dict, Dict]:
 
 def generate_json_report(json_file_name: str = "default_name") -> None:
     """
-    生成 JSON 報告檔案，分別輸出成功與失敗紀錄
-    Generate JSON report files, outputting success and failure records separately
+    Write the test record to ``NAME_success.json`` and ``NAME_failure.json``.
 
-    :param json_file_name: 儲存的檔案名稱 (不含副檔名)
-                           File name to save (without extension)
-    :raises OSError: 無法寫入檔案 / when a file cannot be written
+    :param json_file_name: path without the endings; the folder must exist.
+    :raises OSError: when a file cannot be written.
     """
     apitestka_logger.info(f"json_report.py generate_json_report json_file_name: {json_file_name}")
     success_dict, failure_dict = generate_json()

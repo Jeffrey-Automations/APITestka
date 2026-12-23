@@ -27,13 +27,7 @@ def _apply_text(elements_dict: dict, tag, text_raw: str, has_children: bool, has
 
 
 def elements_tree_to_dict(elements_tree) -> dict:
-    """
-    將 XML 樹結構轉換為字典
-    Convert XML tree structure into dictionary
-
-    :param elements_tree: XML 樹節點 / XML tree node
-    :return: 對應的字典結構 / Dictionary representation of XML
-    """
+    """Turn an XML element into a dict."""
     apitestka_logger.info(f"change_xml_structure.py elements_tree_to_dict elements_tree: {elements_tree}")
 
     tag = elements_tree.tag
@@ -92,13 +86,7 @@ def _to_elements_tree(json_dict, root) -> None:
 
 
 def dict_to_elements_tree(json_dict: dict) -> str:
-    """
-    將字典轉換為 XML 字串
-    Convert dictionary into XML string
-
-    :param json_dict: JSON 字典 / JSON dictionary
-    :return: XML 字串 / XML string
-    """
+    """Turn a dict with one root key into XML text."""
     apitestka_logger.info(f"change_xml_structure.py dict_to_elements_tree type: {type(json_dict).__name__}")
 
     if not isinstance(json_dict, dict) or len(json_dict) != 1:

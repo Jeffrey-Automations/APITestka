@@ -1,154 +1,34 @@
-==============
-腳本化執行器
-==============
+======
+動作檔
+======
 
-Executor 實現了 JSON 關鍵字驅動測試，測試動作以 JSON 陣列定義，
-並透過程式化方式執行。
+動作檔是 JSON：一份由上到下執行的動作清單。它不需要 Python，可以\ :doc:`在執行前檢查 <../cli/cli_doc>`，而且在命令列、pytest、GUI 與 MCP
+server 都能使用。
 
-JSON 關鍵字驅動測試
+格式
+----
+
+.. code-block:: json
+
+   {
+     "api_testka": [
+       ["AT_set_variable", ["base", "https://httpbin.org"]],
+       ["AT_test_api_method", {"http_method": "get", "test_url": "{{base}}/get"}]
+     ],
+     "teardown": [
+       ["AT_clear_variables"]
+     ]
+   }
+
+一個動作寫成 ``[命令]``、``[命令, {依名稱的參數}]`` 或 ``[命令, [依順序的參數]]``。所有命令列在\ :doc:`命令參考 <../commands/commands_doc>`。檔案也可以只有
+清單本身，不含 ``teardown``。
+
+失敗的動作不會中止檔案。其餘動作仍會執行，而整次執行最後算失敗。
+
+每個動作都能用的選項
 --------------------
 
-建立一個 JSON 檔案（例如 ``test_actions.json``）：
-
-.. code-block:: json
-
-   {
-       "api_testka": [
-           ["AT_test_api_method", {
-               "http_method": "get",
-               "test_url": "http://httpbin.org/get",
-               "result_check_dict": {"status_code": 200}
-           }],
-           ["AT_test_api_method", {
-               "http_method": "post",
-               "test_url": "http://httpbin.org/post",
-               "params": {"task": "new task"},
-               "result_check_dict": {"status_code": 200}
-           }]
-       ]
-   }
-
-清理:``teardown``
-------------------
-
-.. code-block:: json
-
-   {
-       "api_testka": [
-           ["AT_test_api_method", {"http_method": "post", "test_url": "{{base}}/items", "json": {"name": "a"},
-                                   "extract": {"item": "json.id"}}]
-       ],
-       "teardown": [
-           ["AT_test_api_method", {"http_method": "delete", "test_url": "{{base}}/items/{{item}}"}]
-       ]
-   }
-
-``teardown`` 的動作最後才依書寫順序執行,即使前面的動作失敗或執行被中斷也會跑。它自己失敗時,整次執行也算失敗。
-``--tag`` 不會略過它,除非沒有選到任何動作。
-
-透過 Python 執行 JSON 檔案
-----------------------------
-
-.. code-block:: python
-
-   from je_api_testka import execute_action, read_action_json
-
-   execute_action(read_action_json("test_actions.json"))
-
-執行整個目錄的 JSON 檔案
---------------------------
-
-.. code-block:: python
-
-   from je_api_testka import execute_files, get_dir_files_as_list
-
-   execute_files(get_dir_files_as_list("path/to/json_dir"))
-
-新增自訂命令
--------------
-
-.. code-block:: python
-
-   from je_api_testka import add_command_to_executor, execute_action
-
-   def my_custom_function(url):
-       print(f"自訂測試：{url}")
-
-   add_command_to_executor({"my_test": my_custom_function})
-
-   execute_action([
-       ["my_test", ["http://example.com"]]
-   ])
-
-內建 Executor 命令
--------------------
-
-.. list-table::
-   :header-rows: 1
-   :widths: 40 60
-
-   * - 命令
-     - 說明
-   * - ``AT_test_api_method``
-     - 使用 requests 後端測試 API
-   * - ``AT_test_api_method_httpx``
-     - 使用 httpx 同步後端測試 API
-   * - ``AT_delegate_async_httpx``
-     - 使用 httpx 非同步後端測試 API（同步呼叫）
-   * - ``AT_generate_html``
-     - 產生 HTML 報告資料
-   * - ``AT_generate_html_report``
-     - 產生 HTML 報告檔案
-   * - ``AT_generate_json``
-     - 產生 JSON 報告資料
-   * - ``AT_generate_json_report``
-     - 產生 JSON 報告檔案
-   * - ``AT_generate_xml``
-     - 產生 XML 報告資料
-   * - ``AT_generate_xml_report``
-     - 產生 XML 報告檔案
-   * - ``AT_execute_action``
-     - 執行巢狀動作列表
-   * - ``AT_execute_files``
-     - 從多個檔案執行動作
-   * - ``AT_add_package_to_executor``
-     - 動態載入套件到執行器
-   * - ``AT_add_package_to_callback_executor``
-     - 動態載入套件到回呼執行器
-   * - ``AT_flask_mock_server_add_router``
-     - 新增路由到模擬伺服器
-   * - ``AT_start_flask_mock_server``
-     - 啟動模擬伺服器
-
-套件閘門
---------
-
-``AT_add_package_to_executor`` 與 ``AT_add_package_to_callback_executor`` 會匯入 Python 套件，
-並把它的成員註冊成命令，所以只要 action 檔（或 socket 用戶端）寫得出 ``os``、``subprocess``，
-就能執行任何東西。閘門預設關閉：只有執行動作的人允許的套件（含子模組）可以載入：
-
-.. code-block:: python
-
-   from je_api_testka import executor
-
-   executor.allow_packages("my_helpers")
-
-.. code-block:: bash
-
-   apitestka run tests/ --allow-package my_helpers
-   APITESTKA_ALLOWED_PACKAGES=my_helpers,other python -m je_api_testka -e tests.json
-
-環境變數在匯入套件時讀取，適用於每一種啟動方式（``python -m je_api_testka``、socket server、MCP server）。
-這三種都不是 action 命令，所以 action 檔不能自己打開閘門。被拒絕的套件不會被匯入，並以
-``APITesterExecuteException`` 記錄在該動作的結果裡。``executor.set_allow_arbitrary_packages(True)``
-則放行所有套件。
-
-較早的版本會載入任何套件，只發出 ``DeprecationWarning``。依賴該行為的 action 檔需要上面任一種設定。
-
-動作上的選項
-------------
-
-這些 key 和命令自己的參數放在一起，但不會傳給命令：
+這些 key 和參數寫在一起，但不會傳給命令：
 
 .. code-block:: json
 
@@ -159,19 +39,126 @@ JSON 關鍵字驅動測試
      "id": "item", "depends_on": ["login"], "tags": ["smoke"]
    }]
 
-``{{name}}``
-   在請求、auth、斷言與 webhook 命令裡，用變數儲存區的值填入。``{{user.id}}`` 與 ``{{items[0]}}`` 可以深入變數
-   內部。整個字串只有一個 placeholder 時保留變數的型別，所以 ``id`` 是數字時，``{"id": "{{id}}"}`` 送出的就是
-   數字。變數未定義，或在較長的文字裡用到沒有值的變數時，動作會在送出任何東西之前失敗。
-``render_variables``
-   ``false`` 會原樣送出 placeholder。``true`` 讓 ``add_command_to_executor`` 加入的命令也填入變數。模擬伺服器、
-   模板與執行其他動作的命令預設保留 placeholder。
-``extract``
-   從結果取值存成變數，路徑寫法和 ``result_check_dict`` 相同。不是請求的命令用 ``result`` 代表整個回傳值。
-   路徑不存在時動作失敗。動作失敗時，原本要設定的變數會被移除。
-``retry``
-   嘗試次數，或含有 ``max_attempts``、``initial_delay_seconds``、``backoff_factor``、``max_delay_seconds``、
-   ``jitter`` 的物件。動作丟出例外，或請求被記錄為失敗時會再執行一次；只計入最後一次。動作本身寫錯時不會重試。
-   執行其他動作的命令不接受 ``retry``：請寫在內層的動作上。
+.. list-table::
+   :header-rows: 1
+   :widths: 24 76
+
+   * - 選項
+     - 說明
+   * - ``extract``
+     - 從結果取值，設定成變數
+   * - ``retry``
+     - 嘗試幾次，以及每次之間等多久
+   * - ``render_variables``
+     - 是否填入 ``{{name}}``
+   * - ``id``、``depends_on``
+     - 同時執行時的先後關係，見\ :doc:`順序、標籤與平行執行 <../runner/runner_doc>`
+   * - ``tags``
+     - 給 ``apitestka run --tag`` 使用的標籤
 
 命令自己宣告了同名參數時，該選項仍是命令的參數。
+
+變數
+~~~~
+
+在請求、授權、斷言與 webhook 命令裡會填入 ``{{name}}``。``{{user.id}}`` 與 ``{{items[0]}}`` 可以深入變數內部。整個字串只有一個
+placeholder 時保留變數的型別，所以 ``id`` 是數字時，``{"id": "{{id}}"}`` 送出的就是數字。
+
+變數未定義時，動作會在送出任何東西之前失敗。``"render_variables": false`` 會原樣送出 placeholder；``true`` 則讓你自己的命令也填入
+變數。模擬伺服器、模板與執行其他動作的命令會保留 placeholder，因為那是要留到之後才用的。
+
+變數的來源見\ :doc:`變數與資料 <../data_layer/data_layer_doc>`。
+
+``extract``
+~~~~~~~~~~~
+
+路徑寫法與 :doc:`result_check_dict <../assertion/assertion_doc>` 相同：``json.data.id``、``headers.ETag``、``cookies.session``、``$.items[*].id``。
+不是請求的命令用 ``result`` 代表整個回傳值：
+
+.. code-block:: json
+
+   ["AT_fake_email", {"extract": {"email": "result"}}]
+
+路徑不存在時動作失敗。動作失敗時，原本要設定的變數會被移除，所以後面不會用到舊的值。
+
+``retry``
+~~~~~~~~~
+
+嘗試次數，或含有 ``max_attempts``、``initial_delay_seconds``、``backoff_factor``、``max_delay_seconds`` 與 ``jitter`` 的物件。
+動作丟出例外，或請求失敗時會再執行一次；只計入最後一次。動作本身寫錯時不會重試。執行其他動作的命令不接受 ``retry``，請寫在內層的
+動作上。
+
+以下範例會輪詢到工作完成為止：
+
+.. code-block:: json
+
+   ["AT_test_api_method", {
+     "http_method": "get", "test_url": "{{base}}/jobs/{{job}}",
+     "result_check_dict": {"json.state": "done"},
+     "retry": {"max_attempts": 10, "initial_delay_seconds": 2, "backoff_factor": 1}
+   }]
+
+清理
+----
+
+``teardown`` 的動作最後才依序執行，前面的動作失敗或執行被中斷時也一樣，而且可以使用先前取出的值。它自己失敗時，整次執行也算失敗。
+``--tag`` 不會略過它，除非沒有選到任何動作。
+
+從 Python 執行
+--------------
+
+.. code-block:: python
+
+   from je_api_testka import execute_action, execute_files, get_dir_files_as_list, read_action_json
+
+   execute_action(read_action_json("shop.json"))
+   execute_files(get_dir_files_as_list("tests"))
+
+兩者都會回傳每個動作的結果，以動作的文字為 key。丟出例外的動作，結果就是該例外；失敗的請求則是 ``None``，內容在
+:doc:`測試紀錄 <../test_record/test_record_doc>`\ 裡。
+
+自訂命令
+--------
+
+.. code-block:: python
+
+   from je_api_testka import add_command_to_executor, execute_action
+
+
+   def order_total(prices: list) -> float:
+       return sum(prices)
+
+
+   add_command_to_executor({"order_total": order_total})
+   execute_action([["order_total", {"prices": [1.5, 2.0], "extract": {"total": "result"}}]])
+
+丟出例外時動作失敗。在動作上加 ``"render_variables": true`` 就會為它填入 placeholder。
+
+套件閘門
+--------
+
+``AT_add_package_to_executor`` 會匯入 Python 套件，並把它的函式變成命令。能載入 ``os`` 或 ``subprocess`` 的檔案就能執行任何程式，
+所以閘門預設關閉：只有執行動作的人允許的套件（含子模組）才能載入。
+
+.. code-block:: bash
+
+   apitestka run tests/ --allow-package my_helpers
+   APITESTKA_ALLOWED_PACKAGES=my_helpers,other python -m je_api_testka -e tests.json
+
+.. code-block:: python
+
+   from je_api_testka import executor
+
+   executor.allow_packages("my_helpers")
+
+環境變數適用於每一種啟動方式，包括 socket server 與 MCP server。這三種都不是動作命令，所以動作檔無法打開自己的閘門。被拒絕的
+套件不會被匯入，該動作失敗。``executor.set_allow_arbitrary_packages(True)`` 會放行所有套件，只適合用在自己寫的檔案。
+
+套件獲准後，它的函式會成為以套件名稱開頭的命令：
+
+.. code-block:: json
+
+   [
+     ["AT_add_package_to_executor", {"package": "my_helpers"}],
+     ["my_helpers_make_order", {"items": 3}]
+   ]

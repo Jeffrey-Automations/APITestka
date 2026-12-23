@@ -14,10 +14,9 @@ _write_lock = Lock()
 
 def generate_xml() -> Tuple[str, str]:
     """
-    生成 XML 格式的字串，分為成功與失敗的測試紀錄
-    Generate XML formatted strings for success and failure test records
+    The test record as XML text.
 
-    :return: (success_xml_string, failure_xml_string)
+    :return: one text for passed and one for failed requests.
     """
     apitestka_logger.info("xml_report.py generate_xml")
 
@@ -40,12 +39,10 @@ def generate_xml() -> Tuple[str, str]:
 
 def generate_xml_report(xml_file_name: str = "default_name") -> None:
     """
-    生成 XML 報告檔案，分別輸出成功與失敗紀錄
-    Generate XML report files, outputting success and failure records separately
+    Write the test record to ``NAME_success.xml`` and ``NAME_failure.xml``.
 
-    :param xml_file_name: 儲存的檔案名稱 (不含副檔名)
-                          File name to save (without extension)
-    :raises OSError: 無法寫入檔案 / when a file cannot be written
+    :param xml_file_name: path without the endings; the folder must exist.
+    :raises OSError: when a file cannot be written.
     """
     apitestka_logger.info(f"xml_report.py generate_xml_report xml_file_name: {xml_file_name}")
 

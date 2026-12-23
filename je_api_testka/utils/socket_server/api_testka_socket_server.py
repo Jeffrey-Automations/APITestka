@@ -63,19 +63,14 @@ def _checked_secret(secret: str | None) -> str | None:
 def start_apitestka_socket_server(host: str = _DEFAULT_HOST, port: int = _DEFAULT_PORT,
                                   secret: str | None = None) -> ActionTCPServer:
     """
-    啟動 TCP Socket 伺服器
-    Start TCP socket server
+    Start the TCP server that runs the actions sent to it, on a thread of its own.
 
-    Binds exactly ``host`` and ``port``; the command line is read only by :func:`main`.
-
-    :param host: 伺服器主機 / Server host
-    :param port: 伺服器埠號 / Server port
-    :param secret: 請求第一行必須是 ``AUTH <secret>``；預設讀取環境變數 ``APITESTKA_SOCKET_TOKEN``
-                   A request must start with the line ``AUTH <secret>``; read from the environment
-                   variable ``APITESTKA_SOCKET_TOKEN`` by default
-    :return: TCPServer 實例 / TCPServer instance
-    :raises APITesterException: 密鑰為空、含空白或非 ASCII 字元
-                                when the secret is empty or has whitespace or non-ASCII characters
+    :param host: address to listen on.
+    :param port: port to listen on.
+    :param secret: what the first line of a request must carry, ``AUTH <secret>``; read from the environment
+        variable ``APITESTKA_SOCKET_TOKEN`` by default.
+    :return: the server.
+    :raises APITesterException: when the secret is empty or has whitespace or non-ASCII characters.
     """
     secret = _checked_secret(secret)
     apitestka_logger.info(

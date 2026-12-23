@@ -1,31 +1,21 @@
-# Configuration file for the Sphinx documentation builder.
-#
-# For the full list of built-in configuration values, see the documentation:
-# https://www.sphinx-doc.org/en/master/usage/configuration.html
-
-import os
+"""Configuration of the Sphinx documentation: https://www.sphinx-doc.org/en/master/usage/configuration.html"""
 import sys
+from pathlib import Path
 
-sys.path.insert(0, os.path.abspath('../..'))
+# The API reference is made from the docstrings of this checkout.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-# -- Project information -----------------------------------------------------
+project = "APITestka"
+author = "JE-Chen"
+project_copyright = "2020-2026, JE-Chen"
+language = "en"
 
-project = 'APITestka'
-project_copyright = '2020 ~ Now, JE-Chen'
-author = 'JE-Chen'
+extensions = ["sphinx.ext.autodoc"]
+autodoc_member_order = "bysource"
+python_maximum_signature_line_length = 80
+add_module_names = False
 
-# -- General configuration ---------------------------------------------------
-
-extensions = []
-
-templates_path = ['_templates']
-
-language = 'en'
-
-exclude_patterns = []
-
-# -- Options for HTML output -------------------------------------------------
-
-html_theme = 'sphinx_rtd_theme'
-
-html_static_path = ['_static']
+html_theme = "sphinx_rtd_theme"
+html_title = "APITestka"
+html_static_path = ["_static"]
+html_css_files = ["guide.css"]

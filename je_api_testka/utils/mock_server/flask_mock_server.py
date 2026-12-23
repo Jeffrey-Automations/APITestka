@@ -19,14 +19,12 @@ from je_api_testka.utils.mock_server.webhook_receiver import WebhookReceiver
 
 
 class FlaskMockServer:
+    """An HTTP server with routes you define, for tests that must not reach the real one."""
 
     def __init__(self, host, port):
         """
-        初始化模擬伺服器
-        Initialize mock server
-
-        :param host: 模擬伺服器的主機名稱 / Mock server host name
-        :param port: 模擬伺服器的埠號 / Mock server port
+        :param host: address to listen on.
+        :param port: port to listen on; 0 takes any free one in :meth:`start_in_background`.
         """
         # Mock server intended for local API testing only; no form auth surface,
         # no CSRF token mechanism is applicable. Not for production use.
@@ -82,13 +80,10 @@ class FlaskMockServer:
 
     def add_router(self, rule_and_function_dict: dict, **kwargs) -> None:
         """
-        新增路由到 Flask 應用程式
-        Add routes to Flask application
+        Add routes.
 
-        :param rule_and_function_dict: 字典格式 {"路徑(path)": 對應函式}
-                                       Dictionary {"path": function}
-        :param kwargs: 可選參數，例如 methods=["GET", "POST"]
-                       Optional parameters, e.g., methods=["GET", "POST"]
+        :param rule_and_function_dict: Flask view function by path.
+        :param kwargs: options of ``Flask.route``, such as ``methods=["GET", "POST"]``.
         """
         apitestka_logger.info(
             "FlaskMockServer add_router "
@@ -109,10 +104,7 @@ class FlaskMockServer:
                 raise MockServerException(get_bad_api_router_setting)
 
     def start_mock_server(self) -> None:
-        """
-        啟動模擬伺服器
-        Start mock server
-        """
+        """Serve until the program ends; the call does not return."""
         apitestka_logger.info("FlaskMockServer start_mock_server")
         # 預設加入首頁路由 / Add default index route
         self.add_router(
@@ -132,11 +124,10 @@ class FlaskMockServer:
 
     def start_in_background(self) -> str:
         """
-        在背景執行緒啟動伺服器，直到呼叫 stop；連接埠 0 代表任一可用連接埠
-        Serve on a daemon thread until :meth:`stop`; port 0 takes any free port
+        Serve on a thread of its own until :meth:`stop`; port 0 takes any free port.
 
-        :return: 伺服器網址 / the server's base URL
-        :raises MockServerException: 已經啟動，或無法使用該位址 / when it already runs or cannot use the address
+        :return: the base URL of the server.
+        :raises MockServerException: when it already runs, or cannot use the address.
         """
         if self._background is not None:
             raise MockServerException(f"the mock server already runs on {self.host}:{self.port}")
@@ -155,10 +146,7 @@ class FlaskMockServer:
         return f"http://{self.host}:{self.port}"  # NOSONAR S5332
 
     def stop(self) -> None:
-        """
-        停止背景伺服器並釋放連接埠；沒有啟動時不做任何事
-        Stop the background server and free its port; does nothing when none runs
-        """
+        """Stop the server started by :meth:`start_in_background` and free its port; nothing happens when none runs."""
         if self._background is None:
             return
         server, thread = self._background
