@@ -29,6 +29,9 @@ Send-then-receive helper, sync or async:
        expected_replies=1,
    )
 
+The record has ``messages_received``, ``json`` (every reply, parsed when it is JSON) and ``text``. Check them with
+``result_check_dict``, for example ``{"json[0].type": "welcome"}``.
+
 Server-Sent Events
 ------------------
 
@@ -44,6 +47,15 @@ record.
        print(event)
 
    record = test_api_method_sse("http://api/stream", max_events=5)
+
+The record has ``events`` (``data``, ``event`` and ``id``), ``json`` (the data of each event, parsed when it is JSON),
+``text``, ``status_code`` and ``headers``; ``result_check_dict`` and ``extract`` take the same paths:
+
+.. code-block:: json
+
+   ["AT_test_api_method_sse", {"url": "http://api/stream", "max_events": 2,
+     "result_check_dict": {"events": {"$length": 2}, "json[0].state": "ready"},
+     "extract": {"job": "json[0].job_id"}}]
 
 GraphQL
 -------

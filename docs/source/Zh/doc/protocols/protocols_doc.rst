@@ -29,6 +29,9 @@ Send-then-receive helper,同步 / 非同步皆可:
        expected_replies=1,
    )
 
+紀錄裡有 ``messages_received``、``json``(每則回覆,是 JSON 就解析)與 ``text``,用 ``result_check_dict`` 檢查,
+例如 ``{"json[0].type": "welcome"}``。
+
 Server-Sent Events
 ------------------
 
@@ -43,6 +46,15 @@ Server-Sent Events
        print(event)
 
    record = test_api_method_sse("http://api/stream", max_events=5)
+
+紀錄裡有 ``events``(``data``、``event``、``id``)、``json``(每個事件的資料,是 JSON 就解析)、``text``、
+``status_code`` 與 ``headers``;``result_check_dict`` 與 ``extract`` 用同樣的路徑:
+
+.. code-block:: json
+
+   ["AT_test_api_method_sse", {"url": "http://api/stream", "max_events": 2,
+     "result_check_dict": {"events": {"$length": 2}, "json[0].state": "ready"},
+     "extract": {"job": "json[0].job_id"}}]
 
 GraphQL
 -------

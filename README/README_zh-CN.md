@@ -208,6 +208,9 @@ test_api_method_grpc(
 )
 ```
 
+SSE 与 WebSocket 也支持 `result_check_dict` 与 `extract`:`events[0].data`、`messages_received[0]`,消息是 JSON 时可用
+`json[0].state`。
+
 有 descriptor set 时,消息是 JSON 对象,会与 protobuf 互相转换;没有时以 JSON 或文字发送,与 `GrpcStubServer` 的响应相同。
 其他选项有 `stream`、`tls`、`ca_file`、`client_cert` 与 `client_key`。`OK` 以外的状态都算失败,除非 `status_code`
 指定了它。支持 unary 与 server-streaming 方法;action 文件的命令是 `AT_test_api_method_grpc`。

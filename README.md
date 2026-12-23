@@ -217,6 +217,9 @@ test_api_method_grpc(
 )
 ```
 
+SSE and WebSocket calls take `result_check_dict` and `extract` too: `events[0].data`, `messages_received[0]`, or
+`json[0].state` for a message that is JSON.
+
 With a descriptor set, messages are JSON objects converted to and from protobuf; without one they are sent as JSON or
 text, as `GrpcStubServer` answers. Other options are `stream`, `tls`, `ca_file`, `client_cert` and `client_key`. Any
 status but `OK` fails the call unless `status_code` names it. Unary and server-streaming methods are supported; in an
