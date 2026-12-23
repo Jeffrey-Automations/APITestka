@@ -7,7 +7,7 @@
 
 APITestka (`je_api_testka`) is a keyword-driven API testing framework. It is published as
 `je_api_testka` (stable, `pyproject.toml`) and `je_api_testka_dev` (dev, `dev.toml`). Requests go
-through `requests` or `httpx` wrappers (plus WebSocket, SSE and GraphQL backends). Every result is
+through `requests` or `httpx` wrappers (plus WebSocket, SSE, GraphQL and gRPC backends). Every result is
 stored in one shared test record, and HTML, JSON, XML, JUnit, Allure and Markdown reports are
 built from that record. You can reach the same commands from Python, from JSON action files, the
 CLI, a TCP socket server, an MCP server, a pytest plugin and an optional PySide6 GUI.
@@ -19,7 +19,7 @@ CLI, a TCP socket server, an MCP server, a pytest plugin and an optional PySide6
 | `je_api_testka/__init__.py` | Public facade. `__all__` is the supported import surface |
 | `je_api_testka/__main__.py` | Legacy flag CLI (`python -m je_api_testka`) |
 | `je_api_testka/requests_wrapper/`, `httpx_wrapper/` | HTTP backends: `test_api_method_requests`, `test_api_method_httpx`, `test_api_method_httpx_async`, `delegate_async_httpx` |
-| `je_api_testka/websocket_wrapper/`, `sse_wrapper/`, `graphql_wrapper/` | Extra protocol backends that need optional dependencies |
+| `je_api_testka/websocket_wrapper/`, `sse_wrapper/`, `graphql_wrapper/`, `grpc_wrapper/` | Extra protocol backends that need optional dependencies; the gRPC client takes JSON messages and converts them with a protobuf descriptor set (`protobuf_method.py`) |
 | `je_api_testka/utils/executor/action_executor.py` | `Executor` (je_action_core's `ActionExecutor` with APITestka's settings): `event_dict` (the `AT_*` command map), step options and variable filling (`action_step.py`), `execute_action`, `execute_files`, `add_command_to_executor` |
 | `je_api_testka/utils/test_record/` | `test_record_instance`: legacy success/error records guarded by an `RLock`; optional core `RunContext`, legacy adapter and context-local HTTP outcome capture; `response_outcome.py` judges and records a response the same way for every HTTP wrapper |
 | `je_api_testka/utils/assert_result/` | `check_result` with its paths (`response_path.py`) and `$` operators (`matchers.py`), JSON Schema and JSONPath checks, snapshots |

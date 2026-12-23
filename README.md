@@ -56,7 +56,7 @@ server for Claude, and more.
 
 | Area | What you get |
 |---|---|
-| **Backends** | `requests` (sync, sessions), `httpx` (sync + async, HTTP/2), WebSocket, SSE, GraphQL |
+| **Backends** | `requests` (sync, sessions), `httpx` (sync + async, HTTP/2), WebSocket, SSE, GraphQL, gRPC |
 | **Data layer** | Variable store, `{{var}}` templating, CSV/JSON data-driven loops, env profiles, fake data |
 | **Assertions** | Field assertions, JSON Schema, JSONPath, snapshot, structural diffs, OpenAPI contract drift, response-time SLAs |
 | **Connection** | mTLS, proxies, DNS override, VCR-style cassette record/replay |
@@ -97,7 +97,7 @@ Optional extras (install with `pip install 'je_api_testka[<extra>]'`):
 |---|---|
 | `gui` | PySide6 GUI (pins `PySide6==6.12.1`) |
 | `websocket` | `websockets` for the WebSocket wrapper and the WebSocket mock |
-| `grpc` | `grpcio` for the gRPC stub server |
+| `grpc` | `grpcio` and `protobuf` for the gRPC client and the gRPC stub server |
 | `ai` | `anthropic` for `AnthropicAIBackend` |
 | `schema` | `jsonschema` and `jsonpath-ng` for advanced assertions |
 | `security` | `pyjwt` and `botocore` for JWT / AWS SigV4 helpers |
@@ -142,7 +142,7 @@ apitestka run smoke.json
 ## Core Concepts
 
 - **Backends** — every HTTP call goes through `requests_wrapper`, `httpx_wrapper`,
-  `websocket_wrapper`, `sse_wrapper`, or `graphql_wrapper`. They share a record format.
+  `websocket_wrapper`, `sse_wrapper`, `graphql_wrapper`, or `grpc_wrapper`. They share a record format.
 - **`test_record_instance`** — a thread-safe singleton that captures every request /
   response. Reports, diffs, badges, and the trend store all read from it.
 - **Executor** — a command map (`AT_*` keys) over Python callables. JSON action lists
@@ -194,6 +194,7 @@ records_json = run.to_json()
 | WebSocket | `test_api_method_websocket`, `test_api_method_websocket_async` (extra: `websocket`) |
 | SSE | `iter_sse_events`, `test_api_method_sse` |
 | GraphQL | `test_api_method_graphql`, `test_api_method_graphql_async` |
+| gRPC | `test_api_method_grpc` (extra: `grpc`) |
 
 ```python
 from je_api_testka import test_api_method_graphql
@@ -204,6 +205,21 @@ test_api_method_graphql(
     variables={"id": "42"},
 )
 ```
+
+```python
+from je_api_testka import test_api_method_grpc
+
+test_api_method_grpc(
+    "localhost:50051", "shop.Catalog/Get", {"sku": "a"},
+    result_check_dict={"status_code": "OK", "json.stock": {"$gt": 0}},
+    options={"descriptor_set": "shop.binpb"},     # protoc --include_imports --descriptor_set_out=shop.binpb shop.proto
+)
+```
+
+With a descriptor set, messages are JSON objects converted to and from protobuf; without one they are sent as JSON or
+text, as `GrpcStubServer` answers. Other options are `stream`, `tls`, `ca_file`, `client_cert` and `client_key`. Any
+status but `OK` fails the call unless `status_code` names it. Unary and server-streaming methods are supported; in an
+action file the command is `AT_test_api_method_grpc`.
 
 ### Data Layer
 
@@ -809,6 +825,7 @@ je_api_testka/
 ├── data/                    # VariableStore, templates, faker, env profiles
 ├── diff/                    # Response diff / contract drift / SLA
 ├── graphql_wrapper/         # GraphQL helper
+├── grpc_wrapper/            # gRPC client
 ├── gui/                     # Optional PySide6 GUI + headless models
 ├── httpx_wrapper/           # httpx sync + async wrapper
 ├── integrations/            # Notifications, PR comments, importers

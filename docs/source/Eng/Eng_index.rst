@@ -19,7 +19,7 @@ Features
      - Details
    * - **Backends**
      - ``requests`` (sync, sessions), ``httpx`` (sync + async, HTTP/2),
-       WebSocket, SSE, GraphQL
+       WebSocket, SSE, GraphQL, gRPC
    * - **Data layer**
      - Variable store, ``{{var}}`` templating, CSV/JSON data-driven loops,
        env profiles, fake data

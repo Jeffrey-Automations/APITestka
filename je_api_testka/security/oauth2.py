@@ -69,7 +69,7 @@ def fetch_oauth2_token(
         raise APITesterException("the token URL must start with https:// or http://")
     cassette = active_cassette()
     if cassette is not None and not cassette.sends:
-        return {_ACCESS_TOKEN: REDACTED, "token_type": "Bearer"}
+        return {_ACCESS_TOKEN: REDACTED, "token_type": "Bearer"}  # nosec B105 - the name of a token type
     apitestka_logger.info(f"oauth2 fetch_oauth2_token token_url: {scrub(token_url)} auth_style: {auth_style}")
     try:
         response = requests.post(token_url, headers={"Accept": "application/json"}, timeout=timeout,

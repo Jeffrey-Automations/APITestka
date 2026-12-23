@@ -31,7 +31,7 @@ _DEFAULT_HOST = "localhost"
 _DEFAULT_PORT = 9939
 _QUIT_POLL_SECONDS = 0.2
 #: Environment variable with the secret a request must carry; unset or empty means none.
-SECRET_VARIABLE = "APITESTKA_SOCKET_TOKEN"
+SECRET_VARIABLE = "APITESTKA_SOCKET_TOKEN"  # nosec B105 - the name of the variable
 
 # The names this module has always exported.
 TCPServer = ActionTCPServer

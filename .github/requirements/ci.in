@@ -11,7 +11,7 @@ jsonschema>=4.0
 mcp<3,>=2.3.0
 opentelemetry-api>=1.25
 opentelemetry-sdk>=1.25
-protobuf>=4.21
+protobuf>=5.26
 PySide6==6.12.1
 pytest
 pytest-asyncio

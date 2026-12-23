@@ -35,6 +35,7 @@ je_api_testka/
 ├── websocket_wrapper/     # WebSocket backend (websocket extra)
 ├── sse_wrapper/           # Server-Sent Events backend
 ├── graphql_wrapper/       # GraphQL backend
+├── grpc_wrapper/          # gRPC client (grpc extra)
 ├── utils/
 │   ├── assert_result/     # Strategy pattern - response validation (JSON Schema, JSONPath, snapshots)
 │   ├── callback/          # Observer pattern - post-request callbacks

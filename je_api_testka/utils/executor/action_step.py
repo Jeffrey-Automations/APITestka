@@ -42,7 +42,7 @@ STEP_OPTION_KEYS: Tuple[str, ...] = (EXTRACT, RETRY, RENDER_VARIABLES)
 #: Commands that send one request and keep it in the test record.
 REQUEST_COMMANDS = frozenset({
     "AT_test_api_method", "AT_delegate_async_httpx", "AT_test_api_method_httpx",
-    "AT_test_api_method_websocket", "AT_test_api_method_sse", "AT_test_api_method_graphql",
+    "AT_test_api_method_websocket", "AT_test_api_method_sse", "AT_test_api_method_graphql", "AT_test_api_method_grpc",
 })
 #: Commands whose arguments get their ``{{name}}`` placeholders filled. Mock, template and nested-action
 #: commands are left out: a placeholder there belongs to a later moment.
@@ -57,7 +57,7 @@ RENDERED_COMMANDS = REQUEST_COMMANDS | {
 NESTING_COMMANDS = frozenset({"AT_execute_action", "AT_execute_files", "AT_run_actions_parallel",
                               "AT_for_each_row"})
 
-_TEXT_ARGUMENTS = frozenset({"test_url", "url", "headers", "cookies", "data", "content", "messages"})
+_TEXT_ARGUMENTS = frozenset({"test_url", "url", "target", "headers", "cookies", "data", "content", "messages"})
 _RETRY_FIELDS = frozenset({"max_attempts", "initial_delay_seconds", "backoff_factor", "max_delay_seconds", "jitter"})
 _RESULT_NAME: str = "result"
 _RESPONSE_KEY: str = "response_data"

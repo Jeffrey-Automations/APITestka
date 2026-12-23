@@ -52,7 +52,7 @@ record-replay 代理、安全检测、并行执行 runner,以及给 Claude 用�
 
 | 类别 | 内容 |
 |---|---|
-| **后端** | `requests`(同步、session)、`httpx`(同步 + 异步、HTTP/2)、WebSocket、SSE、GraphQL |
+| **后端** | `requests`(同步、session)、`httpx`(同步 + 异步、HTTP/2)、WebSocket、SSE、GraphQL、gRPC |
 | **数据层** | 变量存储、`{{var}}` 模板、CSV/JSON 数据驱动、环境配置、假数据 |
 | **断言** | 字段断言、JSON Schema、JSONPath、Snapshot、结构化 diff、OpenAPI contract drift、响应时间 SLA |
 | **连接** | mTLS、代理、DNS override、VCR-style cassette 录制/回放 |
@@ -83,6 +83,7 @@ Optional extras(`pip install 'je_api_testka[<extra>]'`):
 |---|---|
 | `gui` | PySide6 GUI |
 | `websocket` | `websockets`,供 WebSocket wrapper 使用 |
+| `grpc` | `grpcio` 与 `protobuf` 给 gRPC 客户端与 gRPC stub server |
 | `schema` | `jsonschema` / `jsonpath-ng` 进阶断言 |
 | `security` | `pyjwt` / `botocore` 给 JWT / AWS SigV4 |
 | `otel` | `opentelemetry-api` / `opentelemetry-sdk` tracing hook |
@@ -126,7 +127,7 @@ apitestka run smoke.json
 ## 核心概念
 
 - **后端** — 所有 HTTP 调用通过 `requests_wrapper` / `httpx_wrapper` /
-  `websocket_wrapper` / `sse_wrapper` / `graphql_wrapper`,共用同一份记录格式。
+  `websocket_wrapper` / `sse_wrapper` / `graphql_wrapper` / `grpc_wrapper`,共用同一份记录格式。
 - **`test_record_instance`** — thread-safe 全局单例,捕获所有 request/response;
   报告、diff、badge、trend 都从这里读取。
 - **Executor** — `AT_*` 命名的命令对应到 Python 函数。JSON action list 驱动它,
@@ -174,6 +175,7 @@ records_json = run.to_json()
 | WebSocket | `test_api_method_websocket`、`test_api_method_websocket_async`(extra:`websocket`) |
 | SSE | `iter_sse_events`、`test_api_method_sse` |
 | GraphQL | `test_api_method_graphql`、`test_api_method_graphql_async` |
+| gRPC | `test_api_method_grpc`(extra:`grpc`) |
 
 ```python
 from je_api_testka import test_api_method_graphql
@@ -184,6 +186,20 @@ test_api_method_graphql(
     variables={"id": "42"},
 )
 ```
+
+```python
+from je_api_testka import test_api_method_grpc
+
+test_api_method_grpc(
+    "localhost:50051", "shop.Catalog/Get", {"sku": "a"},
+    result_check_dict={"status_code": "OK", "json.stock": {"$gt": 0}},
+    options={"descriptor_set": "shop.binpb"},     # protoc --include_imports --descriptor_set_out=shop.binpb shop.proto
+)
+```
+
+有 descriptor set 时,消息是 JSON 对象,会与 protobuf 互相转换;没有时以 JSON 或文字发送,与 `GrpcStubServer` 的响应相同。
+其他选项有 `stream`、`tls`、`ca_file`、`client_cert` 与 `client_key`。`OK` 以外的状态都算失败,除非 `status_code`
+指定了它。支持 unary 与 server-streaming 方法;action 文件的命令是 `AT_test_api_method_grpc`。
 
 ### 数据层
 
@@ -746,6 +762,7 @@ je_api_testka/
 ├── data/                    # VariableStore、template、faker、env profile
 ├── diff/                    # Response diff / contract drift / SLA
 ├── graphql_wrapper/         # GraphQL helper
+├── grpc_wrapper/            # gRPC 客户端
 ├── gui/                     # 可选 PySide6 GUI + headless model
 ├── httpx_wrapper/           # httpx 同步 + 异步 wrapper
 ├── integrations/            # 通知、PR comment、导入器

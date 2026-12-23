@@ -27,6 +27,7 @@ from je_api_testka.diff.contract_diff import diff_openapi_specs
 from je_api_testka.diff.response_diff import diff_payloads
 from je_api_testka.diff.sla_check import assert_sla
 from je_api_testka.graphql_wrapper.graphql_method import test_api_method_graphql
+from je_api_testka.grpc_wrapper.grpc_method import test_api_method_grpc
 from je_api_testka.httpx_wrapper.async_httpx_method import delegate_async_httpx
 from je_api_testka.integrations.curl_import import curl_to_action
 from je_api_testka.integrations.github_pr_comment import post_pr_comment
@@ -239,6 +240,7 @@ class Executor(ActionExecutor):
             # that the executor would not await).
             "AT_test_api_method_websocket": test_api_method_websocket,
             "AT_test_api_method_sse": test_api_method_sse,
+            "AT_test_api_method_grpc": test_api_method_grpc,
             "AT_test_api_method_graphql": test_api_method_graphql,
             # Schema / JSONPath / snapshot assertions
             "AT_check_json_schema": check_json_schema,

@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from je_action_core.request_context import RunContext
     from je_action_core.request_record import RequestRecord
 
+_GRPC_SCHEMES = ("grpc://", "grpcs://")
 
 
 def get_optional_run_context() -> RunContext | None:
@@ -41,11 +42,14 @@ def _duration(record: Mapping[str, object]) -> object:
 def _fields(record: Mapping[str, object]) -> dict[str, object]:
     method = str(record.get("request_method") or record.get("http_method") or "GET")
     method = method.removeprefix("session_").upper()
-    url = str(record.get("request_url") or record.get("test_url") or "")
+    url = str(record.get("request_url") or record.get("test_url") or record.get("url") or "")
     content = record.get("content")
-    return {"protocol": "http", "request_method": method, "request_url": url,
+    grpc = url.startswith(_GRPC_SCHEMES)
+    return {"protocol": "grpc" if grpc else "http", "request_method": method, "request_url": url,
             "name": str(record.get("name") or f"{method} {url}"),
-            "status_code": record.get("status_code"), "start_time": _timestamp(record.get("start_time")),
+            # The contract's status is a number; a gRPC status is a name.
+            "status_code": None if grpc else record.get("status_code"),
+            "start_time": _timestamp(record.get("start_time")),
             "end_time": _timestamp(record.get("end_time")), "response_time_ms": _duration(record),
             "response_length": len(content) if isinstance(content, bytes) else record.get("response_length"),
             "assertions": record.get("assertions") or [], "error": record.get("error"),

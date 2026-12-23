@@ -51,7 +51,7 @@ apitestka = "je_api_testka.pytest_plugin.plugin"
 [project.optional-dependencies]
 gui = ["PySide6==6.12.1"]
 websocket = ["websockets>=12.0"]
-grpc = ["grpcio>=1.60"]
+grpc = ["grpcio>=1.60", "protobuf>=5.26"]
 # ai/anthropic_backend.py (AnthropicAIBackend); works on anthropic 1.x and 2.x (2.x sends API version 2026-10-21).
 ai = ["anthropic>=1.0,<3"]
 schema = ["jsonschema>=4.0", "jsonpath-ng>=1.6"]
