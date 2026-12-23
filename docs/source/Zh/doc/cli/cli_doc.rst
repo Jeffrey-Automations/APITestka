@@ -39,6 +39,8 @@
      - 多次執行的回應時間，見\ :doc:`報告 <../report/report_doc>`
    * - ``apitestka load convert``、``run``
      - 以 LoadDensity 進行\ :doc:`負載測試 <../integrations/integrations_doc>`
+   * - ``apitestka profile check``、``functional``、``load``、``synthetic``
+     - 把同一個檔案當成\ :doc:`功能測試、負載測試或監控 <../integrations/integrations_doc>`\ 執行，或只檢查它
    * - ``apitestka repl``
      - 輸入動作並看到結果，每行一個 JSON 動作
    * - ``apitestka mcp``

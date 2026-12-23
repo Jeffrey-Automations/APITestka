@@ -11,6 +11,8 @@ import typing
 from collections.abc import Iterable, Mapping
 from typing import Any, Callable, Dict, List, Set
 
+from je_api_testka.profiles.script import EXECUTION_PROFILES_KEY, PROFILES
+from je_api_testka.runner.metadata import PROFILES_KEY
 from je_api_testka.utils.assert_result.matchers import OPERATORS
 from je_api_testka.utils.executor.action_executor import ACTION_LIST_KEY, TEARDOWN_KEY, executor
 from je_api_testka.validation.command_options import CommandOptions, command_options
@@ -26,6 +28,9 @@ _STEP_OPTIONS: Dict[str, dict] = {
                    "description": "The ids of the actions that run before this one."},
     "tags": {"type": ["string", "array"], "items": {"type": "string"},
              "description": "For apitestka run --tag."},
+    PROFILES_KEY: {"anyOf": [{"enum": list(PROFILES)},
+                             {"type": "array", "minItems": 1, "items": {"enum": list(PROFILES)}}],
+                   "description": "The execution profiles this action belongs to; all when left out."},
     "extract": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "string"},
                 "description": "Variables to set from the result: {\"token\": \"json.access_token\"}."},
     "retry": {"description": "A number of attempts, or the attempts and the delays between them.",
@@ -109,7 +114,10 @@ def action_file_schema() -> dict:
         "title": "APITestka action file",
         "anyOf": [_ACTIONS, {"type": "object", "required": [ACTION_LIST_KEY], "properties": {
             ACTION_LIST_KEY: _ACTIONS,
-            TEARDOWN_KEY: {"$ref": "#/definitions/teardown"}}}],
+            TEARDOWN_KEY: {"$ref": "#/definitions/teardown"},
+            EXECUTION_PROFILES_KEY: {
+                "type": "object", "additionalProperties": False, "properties": dict.fromkeys(PROFILES, _OBJECT),
+                "description": "How apitestka profile runs this file."}}}],
         "definitions": {
             "action": {"type": "array", "minItems": 1, "maxItems": 2, "items": [{"oneOf": names}, {}],
                        "allOf": [_command_rule(name, command) for name, command in commands.items()]},

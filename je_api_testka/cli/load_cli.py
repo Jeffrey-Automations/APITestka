@@ -15,7 +15,9 @@ import json
 from je_api_testka.cli.cli_common import EXIT_FAILED, EXIT_OK, EXIT_USAGE
 from je_api_testka.integrations.load_density import (
     DEFAULT_LOAD_USER,
+    LOAD_ENGINES,
     LOAD_USERS,
+    LOCUST_ENGINE,
     TASK_MODES,
     LoadProfile,
     build_load_test,
@@ -28,7 +30,7 @@ from je_api_testka.utils.logging.loggin_instance import apitestka_logger
 
 def _profile(args: argparse.Namespace) -> dict:
     return {"user": args.user, "user_count": args.users, "spawn_rate": args.spawn_rate,
-            "test_time": args.time, "mode": args.mode}
+            "test_time": args.time, "mode": args.mode, "engine": args.engine}
 
 
 def _has_source(args: argparse.Namespace, action: str) -> bool:
@@ -77,6 +79,7 @@ def _add_common(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--users", type=int, default=10, help="Concurrent users")
     parser.add_argument("--spawn-rate", type=int, default=5, help="Users started per second")
     parser.add_argument("--time", type=int, default=60, help="Test duration in seconds")
+    parser.add_argument("--engine", choices=LOAD_ENGINES, default=LOCUST_ENGINE, help="LoadDensity engine")
     parser.add_argument("--mode", choices=TASK_MODES, default="sequence", help="How each user walks the tasks")
 
 

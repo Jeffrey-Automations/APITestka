@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Set
 
 from je_api_testka.data.template_render import placeholder_roots
+from je_api_testka.profiles.script import EXECUTION_PROFILES_KEY
 from je_api_testka.runner.data_driven import read_rows
 from je_api_testka.runner.dependency_runner import action_dependencies, action_id, order_actions
 from je_api_testka.runner.metadata import action_kwargs, strip_runner_metadata
@@ -35,7 +36,7 @@ from je_api_testka.utils.executor.action_step import (
 from je_api_testka.validation.command_options import CommandOptions, command_options
 from je_api_testka.validation.value_checks import ERROR, WARNING, request_problems
 
-_LIST_KEYS = (ACTION_LIST_KEY, TEARDOWN_KEY)
+_KNOWN_KEYS = (ACTION_LIST_KEY, TEARDOWN_KEY, EXECUTION_PROFILES_KEY)
 _ACTION_PARTS = (1, 2)
 _NESTED_ARGUMENTS = ("actions", "action_list")
 # A placeholder in these belongs to a later moment, so it is no mistake that it stays.
@@ -114,8 +115,8 @@ class ActionChecker:
 
     def _check_keys(self, document: Mapping[str, Any]) -> None:
         for key in document:
-            hint = _did_you_mean(key, _LIST_KEYS)
-            if hint and key not in _LIST_KEYS:
+            hint = _did_you_mean(key, _KNOWN_KEYS)
+            if hint and key not in _KNOWN_KEYS:
                 self._add(key, f"this key is ignored{hint}", WARNING)
 
     def _check_list(self, actions: Any, where: str, may_be_empty: bool = False) -> None:

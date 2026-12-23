@@ -47,6 +47,11 @@ class LoadThresholds:
     max_p95_ms: Optional[float] = None
     min_requests: int = 1
 
+    def __post_init__(self) -> None:
+        for limit in (self.max_failure_rate, self.max_p95_ms, self.min_requests):
+            if limit is not None and (isinstance(limit, bool) or not isinstance(limit, (int, float)) or limit < 0):
+                raise APITesterException(f"load thresholds must be numbers of at least 0, not {limit!r}")
+
 
 @dataclass
 class LoadRunResult:

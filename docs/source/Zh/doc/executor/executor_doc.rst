@@ -55,6 +55,8 @@ server 都能使用。
      - 同時執行時的先後關係，見\ :doc:`順序、標籤與平行執行 <../runner/runner_doc>`
    * - ``tags``
      - 給 ``apitestka run --tag`` 使用的標籤
+   * - ``profiles``
+     - 哪些執行方式包含這個動作，見\ :doc:`一個檔案，三種執行方式 <../integrations/integrations_doc>`
 
 命令自己宣告了同名參數時，該選項仍是命令的參數。
 

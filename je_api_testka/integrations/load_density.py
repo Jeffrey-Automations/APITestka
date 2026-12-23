@@ -32,6 +32,9 @@ COPIED_KEYS = ("params", "headers", "cookies", "json", "data", "timeout", "allow
 LOAD_DENSITY_KEY: str = "load_density"
 DEFAULT_LOAD_USER: str = "fast_http_user"
 LOAD_USERS = ("fast_http_user", "http_user")
+LOCUST_ENGINE: str = "locust"
+ASYNCIO_ENGINE: str = "asyncio"
+LOAD_ENGINES = (LOCUST_ENGINE, ASYNCIO_ENGINE)
 TASK_MODES = ("sequence", "weighted")  # LoadDensity runs any other mode as a sequence
 
 
@@ -44,12 +47,15 @@ class LoadProfile:
     spawn_rate: int = 5
     test_time: int = 60
     mode: str = "sequence"
+    engine: str = LOCUST_ENGINE
 
     def __post_init__(self) -> None:
         if self.user not in LOAD_USERS:
             raise APITesterException(f"load user must be one of {LOAD_USERS}, not {self.user!r}")
         if self.mode not in TASK_MODES:
             raise APITesterException(f"task mode must be one of {TASK_MODES}, not {self.mode!r}")
+        if self.engine not in LOAD_ENGINES:
+            raise APITesterException(f"load engine must be one of {LOAD_ENGINES}, not {self.engine!r}")
         if min(self.user_count, self.spawn_rate, self.test_time) < 1:
             raise APITesterException("user_count, spawn_rate and test_time must be at least 1")
 
@@ -62,7 +68,8 @@ class LoadPlan:
     skipped: List[str] = field(default_factory=list)
 
 
-def _task_name(method: str, url: str) -> str:
+def task_name(method: str, url: str) -> str:
+    """The name LoadDensity groups a request's statistics under."""
     return f"{method.upper()} {urlparse(url).path or '/'}"
 
 
@@ -79,7 +86,7 @@ def _expected_status(checks: object) -> Optional[int]:
 def _task_from_kwargs(kwargs: Mapping[str, object]) -> dict:
     method = str(kwargs["http_method"]).lower()
     url = str(kwargs["test_url"])
-    task: dict = {"method": method, "request_url": url, "name": _task_name(method, url)}
+    task: dict = {"method": method, "request_url": url, "name": task_name(method, url)}
     task.update({key: kwargs[key] for key in COPIED_KEYS if kwargs.get(key) is not None})
     status = _expected_status(kwargs.get("result_check_dict"))
     if status is not None:
@@ -141,10 +148,13 @@ def build_load_test(tasks: Sequence[Mapping[str, object]], profile: LoadProfile)
     """
     if not tasks:
         raise APITesterException("no request to load test")
-    return {LOAD_DENSITY_KEY: [["LD_start_test", {
+    start = {
         "user_detail_dict": {"user": profile.user},
         "tasks": {"mode": profile.mode, "tasks": [dict(task) for task in tasks]},
         "user_count": profile.user_count,
         "spawn_rate": profile.spawn_rate,
         "test_time": profile.test_time,
-    }]]}
+    }
+    if profile.engine != LOCUST_ENGINE:
+        start["engine"] = profile.engine
+    return {LOAD_DENSITY_KEY: [["LD_start_test", start]]}

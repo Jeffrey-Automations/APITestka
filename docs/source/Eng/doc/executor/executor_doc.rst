@@ -55,6 +55,8 @@ These keys stand next to the arguments and never reach the command:
      - Order of actions that run at the same time, see :doc:`Order, tags and parallel runs <../runner/runner_doc>`
    * - ``tags``
      - Labels for ``apitestka run --tag``
+   * - ``profiles``
+     - Which kinds of run include the action, see :doc:`One file, three kinds of run <../integrations/integrations_doc>`
 
 An option that a command has as a parameter of its own stays an argument of that command.
 

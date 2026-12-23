@@ -163,6 +163,7 @@ An action is a command and its options. These options work on every request:
 | `retry` | Attempts, or a table with delays; only the last attempt counts |
 | `tags` | Names for `--tag` |
 | `id`, `depends_on` | Order: run after the actions named here |
+| `profiles` | Which of `functional`, `load` and `synthetic` run the action; all when left out |
 | `render_variables` | `false` sends `{{name}}` as it is |
 
 - `{{name}}` is filled from `--env`, `--var`, `extract` or `AT_set_variable`. An undefined variable fails the action, and nothing
@@ -190,6 +191,7 @@ The operators are `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$not_in`, 
 | `apitestka contract` | Record, verify and compare consumer contracts |
 | `apitestka generate-tests` | Write actions for the operations of an OpenAPI document |
 | `apitestka load`, `apitestka trend` | Load tests, and response times over many runs |
+| `apitestka profile` | Run one file as [functional test, load test or monitor](https://apitestka.readthedocs.io/en/latest/Eng/doc/integrations/integrations_doc.html) |
 | `apitestka create`, `apitestka scaffold` | Start a project folder or an action file |
 | `apitestka repl`, `apitestka summary` | Try actions one by one; sum up a report |
 | `apitestka mcp`, `apitestka completion` | Start the MCP server; complete commands in your shell |

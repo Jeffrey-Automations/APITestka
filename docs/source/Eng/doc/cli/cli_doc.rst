@@ -39,6 +39,8 @@ Command Line
      - Response times over several runs, see :doc:`Reports <../report/report_doc>`
    * - ``apitestka load convert``, ``run``
      - :doc:`Load tests <../integrations/integrations_doc>` with LoadDensity
+   * - ``apitestka profile check``, ``functional``, ``load``, ``synthetic``
+     - Run one file as :doc:`functional test, load test or monitor <../integrations/integrations_doc>`, or only check it
    * - ``apitestka repl``
      - Type actions and see their results, one JSON action per line
    * - ``apitestka mcp``

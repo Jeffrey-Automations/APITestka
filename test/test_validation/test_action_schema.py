@@ -26,6 +26,8 @@ def validator():
     [["AT_test_api_method", {**REQUEST, "http_method": "POST", "json": [1], "timeout": "{{t}}", "tags": "smoke",
                              "retry": 3, "extract": {"a": "json.a"}, "headers": {"A": "b"},
                              "result_check_dict": {"status_code": {"$lt": 300}, "json.a": {"b": 1}}}]],
+    {"api_testka": [["AT_fake_uuid", {"profiles": "functional"}], ["AT_fake_word", {"profiles": ["load", "synthetic"]}]],
+     "execution_profiles": {"functional": {"workers": 2}, "load": {"sla": {}}, "synthetic": {}}},
     [["AT_fake_uuid"], ["AT_set_variable", ["a", 1]], ["AT_set_variable", {"name": "a", "value": None}]],
     [["AT_for_each_row", {"rows": [{"a": 1}], "actions": [["AT_test_api_method", REQUEST]]}]],
     [["AT_test_api_method_graphql", {"url": "http://h", "query": "{a}", "http2": True}]],
@@ -38,7 +40,8 @@ def test_sound_files_are_accepted(validator, document):
     [], {}, {"teardown": []}, [[]], [["AT_test_api_methd"]], [["AT_test_api_method", {**REQUEST, "tiemout": 1}]],
     [["AT_test_api_method", {"http_method": "get"}]], [["AT_test_api_method", {**REQUEST, "retry": 0}]],
     [["AT_for_each_row", {"rows": [], "actions": [["AT_nothing"]]}]], [["AT_set_variable", "a"]],
-    [["AT_test_api_method", {**REQUEST, "soap": 5}]],
+    [["AT_test_api_method", {**REQUEST, "soap": 5}]], [["AT_fake_uuid", {"profiles": "nightly"}]],
+    {"api_testka": [["AT_fake_uuid"]], "execution_profiles": {"laod": {}}},
 ])
 def test_mistakes_are_refused(validator, document):
     assert not validator.is_valid(document)

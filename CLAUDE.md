@@ -60,6 +60,7 @@ je_api_testka/
 ├── runner/                # Parallel runner, tag filter, dependency ordering
 ├── validation/            # Static checks of action files and their JSON Schema
 ├── integrations/          # cURL and HAR import, webhook notify, GitHub PR comment, LoadDensity bridge
+├── profiles/              # One script as functional test, load test or monitor (execution_profiles)
 ├── ai/                    # Pluggable text-completion backend (no-op by default; Anthropic reference backend)
 ├── cli/                   # Subcommand CLI (`apitestka`)
 ├── mcp_server/            # MCP stdio server (`apitestka-mcp`)

@@ -7,9 +7,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
-from je_api_testka.cli.cli_common import FailureCount, run_action_document
+from je_api_testka.cli.cli_common import run_action_document
 from je_api_testka.connection.cassette_session import AUTO, cassette_in_use
 from je_api_testka.data.variable_store import variable_store
+from je_api_testka.runner.failure_count import FailureCount
 from je_api_testka.runner.suite import SuiteOptions
 from je_api_testka.utils.exception.exceptions import APITesterException
 from je_api_testka.utils.file_process.get_dir_file_list import get_dir_files_as_list

@@ -12,11 +12,11 @@ from typing import Iterable, Iterator, List, Optional, Tuple
 
 import pytest
 
-from je_api_testka.cli.cli_common import FailureCount, run_action_file
+from je_api_testka.cli.cli_common import run_action_file
 from je_api_testka.data.env_profile import load_env_profile
-from je_api_testka.data.variable_store import variable_store
+from je_api_testka.runner.failure_count import FailureCount
+from je_api_testka.runner.isolation import isolated_run
 from je_api_testka.utils.exception.exceptions import APITesterException
-from je_api_testka.utils.test_record.test_record_class import test_record_instance
 
 ACTION_FILE_SUFFIX: str = ".apitestka.json"
 ENV_OPTION: str = "--apitestka-env"
@@ -43,9 +43,7 @@ class ActionItem(pytest.Item):
 
     def runtest(self) -> None:
         """Run the file; raise ``ActionFileFailed`` when an action or a request in it failed."""
-        before = variable_store.snapshot()
-        test_record_instance.clean_record()
-        try:
+        with isolated_run():
             for profile in self._profiles():
                 load_env_profile(profile)
             with FailureCount() as failures:
@@ -54,11 +52,6 @@ class ActionItem(pytest.Item):
                 raise ActionFileFailed("\n".join(failures.descriptions()))
             if not count:
                 raise ActionFileFailed("the file has no actions")
-        finally:
-            test_record_instance.clean_record()
-            variable_store.clear()
-            for name, value in before.items():
-                variable_store.set(name, value)
 
     def repr_failure(self, excinfo: pytest.ExceptionInfo[BaseException], style: Optional[str] = None) -> object:
         """Show what failed in the file rather than a traceback through this plugin."""

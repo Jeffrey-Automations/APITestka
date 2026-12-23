@@ -5,8 +5,8 @@ import pytest
 
 from je_api_testka import execute_action
 from je_api_testka import test_record_instance as record
-from je_api_testka.cli.cli_common import FailureCount
 from je_api_testka.data.variable_store import variable_store
+from je_api_testka.runner.failure_count import FailureCount
 from je_api_testka.utils.executor.action_executor import Executor, executor
 from je_api_testka.utils.executor.action_step import NESTING_COMMANDS, RENDERED_COMMANDS, REQUEST_COMMANDS
 from je_api_testka.utils.retry import retry_policy

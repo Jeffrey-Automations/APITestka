@@ -6,7 +6,8 @@ from __future__ import annotations
 
 from typing import List, Optional
 
-RUNNER_METADATA_KEYS = ("id", "depends_on", "tags")
+PROFILES_KEY: str = "profiles"
+RUNNER_METADATA_KEYS = ("id", "depends_on", "tags", PROFILES_KEY)
 _KWARGS_INDEX: int = 1
 
 

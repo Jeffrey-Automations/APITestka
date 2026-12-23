@@ -161,6 +161,7 @@ pytest tests/ --apitestka-env staging.json
 | `retry` | 嘗試次數，或含有等待時間的設定；只計算最後一次 |
 | `tags` | 供 `--tag` 使用的名稱 |
 | `id`、`depends_on` | 順序：在這裡指定的動作之後執行 |
+| `profiles` | `functional`、`load`、`synthetic` 之中哪些要執行這個動作；省略時全部執行 |
 | `render_variables` | `false` 會原樣送出 `{{name}}` |
 
 - `{{name}}` 的值來自 `--env`、`--var`、`extract` 或 `AT_set_variable`。變數未定義時該動作失敗，不會送出任何請求。
@@ -186,6 +187,7 @@ pytest tests/ --apitestka-env staging.json
 | `apitestka contract` | 錄製、驗證與比對消費者契約 |
 | `apitestka generate-tests` | 為 OpenAPI 文件的 operation 寫出動作 |
 | `apitestka load`、`apitestka trend` | 負載測試，以及多次執行的回應時間 |
+| `apitestka profile` | 把同一個檔案當成[功能測試、負載測試或監控](https://apitestka.readthedocs.io/en/latest/Zh/doc/integrations/integrations_doc.html)執行 |
 | `apitestka create`、`apitestka scaffold` | 建立專案資料夾或動作檔 |
 | `apitestka repl`、`apitestka summary` | 逐一嘗試動作；摘要一份報告 |
 | `apitestka mcp`、`apitestka completion` | 啟動 MCP server；在 shell 自動完成指令 |

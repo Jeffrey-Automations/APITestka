@@ -6,11 +6,18 @@ import sys
 from pathlib import Path
 from typing import Callable, Dict, List, Tuple
 
-from je_api_testka.cli.cli_common import EXIT_FAILED, EXIT_OK, EXIT_USAGE, FailureCount, run_action_file
+from je_api_testka.cli.cli_common import (
+    EXIT_FAILED,
+    EXIT_OK,
+    EXIT_USAGE,
+    add_variable_options,
+    load_variables,
+    name_and_value,
+    run_action_file,
+)
 from je_api_testka.connection.cassette_session import AUTO, CASSETTE_MODES, stop_cassette, use_cassette
 from je_api_testka.connection.dns_override import clear_dns_override, set_dns_override
-from je_api_testka.data.env_profile import load_env_profile
-from je_api_testka.data.variable_store import variable_store
+from je_api_testka.runner.failure_count import FailureCount
 from je_api_testka.runner.suite import SuiteOptions
 from je_api_testka.utils.exception.exceptions import APITesterException
 from je_api_testka.utils.executor.action_executor import executor
@@ -40,15 +47,8 @@ REPORTS: Dict[str, Callable[[str], object]] = {
 }
 
 
-def _variable(text: str) -> Tuple[str, str]:
-    name, separator, value = text.partition("=")
-    if not separator or not name.strip():
-        raise argparse.ArgumentTypeError(f"expected NAME=VALUE, got {text!r}")
-    return name.strip(), value
-
-
 def _host(text: str) -> Tuple[str, str]:
-    name, value = _variable(text)
+    name, value = name_and_value(text)
     if not value.strip():
         raise argparse.ArgumentTypeError(f"expected HOST=ADDRESS, got {text!r}")
     return name, value.strip()
@@ -91,10 +91,7 @@ def _apply_options(args: argparse.Namespace) -> None:
     executor.allow_packages(*args.allow_package)
     if args.show_secrets:
         set_report_masking(False)
-    for profile in args.env:
-        load_env_profile(profile)
-    for name, value in args.var:
-        variable_store.set(name, value)
+    load_variables(args)
     if args.dns:
         set_dns_override(dict(args.dns))
     if args.cassette:
@@ -162,10 +159,7 @@ def _run_and_report(args: argparse.Namespace, target: Path) -> int:
 def configure_run_parser(parser: argparse.ArgumentParser) -> None:
     """Add the arguments of ``apitestka run``."""
     parser.add_argument("path", help="JSON file or directory of JSON files")
-    parser.add_argument("--env", action="append", default=[], metavar="FILE",
-                        help="Environment profile (JSON object of variables) to load first; repeatable")
-    parser.add_argument("--var", action="append", default=[], type=_variable, metavar="NAME=VALUE",
-                        help="Set one variable, over the profiles; repeatable")
+    add_variable_options(parser)
     parser.add_argument("--tag", action="append", default=[], metavar="TAG",
                         help="Run only actions with this tag, and what they depend on; repeatable")
     parser.add_argument("--include-untagged", action="store_true", help="With --tag, also run untagged actions")

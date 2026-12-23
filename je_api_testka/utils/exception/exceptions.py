@@ -176,3 +176,11 @@ class APICassetteException(APITesterException):
 
 class APIAIBackendException(APITesterException):
     """An AI backend is misconfigured or the provider rejected the request."""
+
+
+class APIProfileException(APITesterException):
+    """A script cannot run under an execution profile; ``problems`` lists every reason."""
+
+    def __init__(self, problems: list) -> None:
+        super().__init__("; ".join(problems))
+        self.problems = list(problems)
