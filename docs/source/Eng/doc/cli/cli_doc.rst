@@ -166,3 +166,27 @@ files to run first, or both; each option can be repeated.
 Without ``-o`` the document is printed to stdout. The command exits with 2 when no source is
 given or a ``--run`` path does not exist, and with 1 (writing nothing) when no successful
 record was found.
+
+Action files in pytest
+----------------------
+
+The package installs a pytest plugin that collects every file whose name ends in ``.apitestka.json`` as one test,
+next to the tests written in Python:
+
+.. code-block:: bash
+
+   pytest tests/ --apitestka-env envs/dev.json
+   pytest tests/login.apitestka.json
+
+.. code-block:: ini
+
+   [pytest]
+   apitestka_env = envs/base.json
+
+* The test fails with one line per failed action or request, and also when the file holds no action or cannot be read.
+* Profiles from ``apitestka_env`` are loaded first (paths relative to the ini file), then those of
+  ``--apitestka-env``, which can be repeated.
+* The test record starts empty and is cleared afterwards, and variables go back to what they were, so files do not
+  depend on each other. Variables set in ``conftest.py`` are visible.
+* A mock server, cassette or DNS override that a file switches on stays on until something switches it off.
+* Reports come from pytest, for example with ``--junitxml``.

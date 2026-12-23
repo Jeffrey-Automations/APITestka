@@ -6,15 +6,14 @@ import sys
 from pathlib import Path
 from typing import Callable, Dict, List, Tuple
 
-from je_api_testka.cli.cli_common import EXIT_FAILED, EXIT_OK, EXIT_USAGE, FailureCount
+from je_api_testka.cli.cli_common import EXIT_FAILED, EXIT_OK, EXIT_USAGE, FailureCount, run_action_file
 from je_api_testka.connection.cassette_session import AUTO, CASSETTE_MODES, stop_cassette, use_cassette
 from je_api_testka.connection.dns_override import clear_dns_override, set_dns_override
 from je_api_testka.data.env_profile import load_env_profile
 from je_api_testka.data.variable_store import variable_store
-from je_api_testka.runner.suite import SuiteOptions, run_suite
+from je_api_testka.runner.suite import SuiteOptions
 from je_api_testka.utils.exception.exceptions import APITesterException
 from je_api_testka.utils.executor.action_executor import executor
-from je_api_testka.utils.executor.action_step import REQUEST_COMMANDS
 from je_api_testka.utils.file_process.get_dir_file_list import get_dir_files_as_list
 from je_api_testka.utils.generate_report.allure_report import generate_allure_report
 from je_api_testka.utils.generate_report.html_report_generate import generate_html_report
@@ -22,7 +21,6 @@ from je_api_testka.utils.generate_report.json_report import generate_json_report
 from je_api_testka.utils.generate_report.junit_report import generate_junit_report
 from je_api_testka.utils.generate_report.markdown_report import generate_markdown_report
 from je_api_testka.utils.generate_report.xml_report import generate_xml_report
-from je_api_testka.utils.json.json_file.json_file import read_action_json
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
 
 
@@ -74,11 +72,7 @@ def _action_files(target: Path) -> List[str]:
 
 def _run_files(files: List[str], options: SuiteOptions) -> int:
     """Run every file and return how many actions were selected."""
-    count = 0
-    for file in files:
-        actions = executor.settings.rules.extract(read_action_json(file))
-        count += run_suite(actions, options, executor.execute_action, REQUEST_COMMANDS.__contains__)
-    return count
+    return sum(run_action_file(file, options) for file in files)
 
 
 def _prepare(args: argparse.Namespace) -> None:

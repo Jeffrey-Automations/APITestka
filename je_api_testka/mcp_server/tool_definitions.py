@@ -17,10 +17,15 @@ import json
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List
 
+from je_api_testka.contract.commands import read_openapi
+from je_api_testka.contract.openapi_compat import check_pact_against_openapi
+from je_api_testka.contract.pact import read_pact
+from je_api_testka.contract.verifier import DEFAULT_VERIFY_TIMEOUT_SECONDS, ProviderTarget, verify_pact
 from je_api_testka.integrations.curl_import import curl_to_action
 from je_api_testka.integrations.har_import import convert_har
-from je_api_testka.spec.openapi_export import build_openapi
+from je_api_testka.spec.openapi_export import build_openapi, collect_records
 from je_api_testka.spec.records_to_openapi import DEFAULT_SPEC_TITLE, DEFAULT_SPEC_VERSION
+from je_api_testka.spec.spec_loop import check_records_against_spec
 from je_api_testka.utils.exception.exceptions import APITesterException
 from je_api_testka.utils.executor.action_executor import execute_action
 from je_api_testka.utils.executor.request_action import build_request_action
@@ -67,12 +72,33 @@ def _handle_render_markdown(_arguments: Dict[str, Any]) -> str:
     return render_markdown()
 
 
-def _handle_records_to_openapi(arguments: Dict[str, Any]) -> Any:
+def _report_paths(arguments: Dict[str, Any]) -> List[str]:
     report_paths = arguments.get("report_paths") or []
     if not isinstance(report_paths, list) or not all(isinstance(path, str) for path in report_paths):
         raise APITesterException("'report_paths' must be a list of file paths")
+    return report_paths
+
+
+def _handle_check_spec(arguments: Dict[str, Any]) -> dict:
+    report = check_records_against_spec(collect_records(_report_paths(arguments)),
+                                        read_openapi(arguments["spec_path"]))
+    return report.to_dict(arguments.get("min_coverage", 0.0))
+
+
+def _handle_verify_contract(arguments: Dict[str, Any]) -> dict:
+    target = ProviderTarget(arguments["base_url"], provider_states_url=arguments.get("provider_states_url"),
+                            timeout=arguments.get("timeout", DEFAULT_VERIFY_TIMEOUT_SECONDS))
+    return verify_pact(read_pact(arguments["contract_path"]), target).to_dict()
+
+
+def _handle_compare_contract(arguments: Dict[str, Any]) -> dict:
+    return check_pact_against_openapi(read_pact(arguments["contract_path"]),
+                                      read_openapi(arguments["openapi_path"])).to_dict()
+
+
+def _handle_records_to_openapi(arguments: Dict[str, Any]) -> Any:
     return build_openapi(
-        report_paths,
+        _report_paths(arguments),
         title=arguments.get("title", DEFAULT_SPEC_TITLE),
         version=arguments.get("version", DEFAULT_SPEC_VERSION),
     )
@@ -104,6 +130,13 @@ def _jsonable(value: Any) -> Any:
             return _jsonable(value.__dict__)
         return repr(value)
 
+
+_REPORT_PATHS_SCHEMA: Dict[str, Any] = {
+    "type": "array",
+    "items": {"type": "string"},
+    "description": "Saved JSON success reports to read records from.",
+}
+_CONTRACT_PATH_SCHEMA: Dict[str, Any] = {"type": "string", "description": "Consumer contract (Pact JSON)."}
 
 APITESTKA_TOOLS: List[MCPToolSpec] = [
     MCPToolSpec(
@@ -175,14 +208,64 @@ APITESTKA_TOOLS: List[MCPToolSpec] = [
             "properties": {
                 "title": {"type": "string"},
                 "version": {"type": "string"},
-                "report_paths": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "Saved JSON success reports to read records from.",
-                },
+                "report_paths": _REPORT_PATHS_SCHEMA,
             },
         },
         handler=_handle_records_to_openapi,
+    ),
+    MCPToolSpec(
+        name="apitestka_check_spec",
+        description=(
+            "Check the current test record plus any saved JSON reports against an OpenAPI JSON document: "
+            "requests that do not fit it, undocumented requests and operations no test exercised. "
+            "'ok' is false when the check fails."
+        ),
+        input_schema={
+            "type": "object",
+            "properties": {
+                "spec_path": {"type": "string", "description": "OpenAPI JSON document."},
+                "report_paths": _REPORT_PATHS_SCHEMA,
+                "min_coverage": {"type": "number", "minimum": 0, "maximum": 1, "default": 0,
+                                 "description": "Share of documented operations the tests must exercise."},
+            },
+            "required": ["spec_path"],
+        },
+        handler=_handle_check_spec,
+    ),
+    MCPToolSpec(
+        name="apitestka_verify_contract",
+        description=(
+            "Replay a consumer contract (Pact JSON) against a running provider and report every interaction. "
+            "'ok' is false when one does not hold."
+        ),
+        input_schema={
+            "type": "object",
+            "properties": {
+                "contract_path": _CONTRACT_PATH_SCHEMA,
+                "base_url": {"type": "string", "description": "Where the provider runs."},
+                "provider_states_url": {"type": "string",
+                                        "description": "Endpoint that sets up the provider states, if any."},
+                "timeout": {"type": "number", "default": DEFAULT_VERIFY_TIMEOUT_SECONDS},
+            },
+            "required": ["contract_path", "base_url"],
+        },
+        handler=_handle_verify_contract,
+    ),
+    MCPToolSpec(
+        name="apitestka_compare_contract",
+        description=(
+            "Compare a consumer contract (Pact JSON) with the provider's OpenAPI JSON document, without running "
+            "the provider. 'ok' is false when an interaction does not fit."
+        ),
+        input_schema={
+            "type": "object",
+            "properties": {
+                "contract_path": _CONTRACT_PATH_SCHEMA,
+                "openapi_path": {"type": "string", "description": "The provider's OpenAPI JSON document."},
+            },
+            "required": ["contract_path", "openapi_path"],
+        },
+        handler=_handle_compare_contract,
     ),
     MCPToolSpec(
         name="apitestka_clear_records",

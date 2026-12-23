@@ -47,10 +47,18 @@ MCP-compatible client)能直接把這個框架當成 tool 使用。實作站在 
      - 從目前測試紀錄產 Markdown 報告
    * - ``apitestka_records_to_openapi``
      - 從測試紀錄或存下的 JSON 報告（``report_paths``）反推 OpenAPI 3.x 文件
+   * - ``apitestka_check_spec``
+     - 用 OpenAPI 文件檢查測試紀錄或存下的報告（``spec_path``、``min_coverage``）
+   * - ``apitestka_verify_contract``
+     - 對執行中的 provider 重播 consumer 契約（``contract_path``、``base_url``）
+   * - ``apitestka_compare_contract``
+     - 比對 consumer 契約與 OpenAPI 文件（``contract_path``、``openapi_path``）
    * - ``apitestka_clear_records``
      - 清空測試紀錄
    * - ``apitestka_get_records``
      - 拿目前的成功 / 失敗紀錄
+
+三個檢查工具會以 JSON 回傳報告。檢查沒有通過時，其中的 ``ok`` 是 ``false``；回答 ``error:`` 表示無法檢查，例如檔案不存在。
 
 Claude Code 設定
 ----------------

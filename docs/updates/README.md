@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261223-07 | 2026-12-23 | Action files as pytest tests, and MCP tools for spec and contract checks | #feature #pytest #mcp #docs | [2026-12](2026-12.md) |
 | U-20261223-06 | 2026-12-23 | gRPC client | #feature #grpc #protocols | [2026-12](2026-12.md) |
 | U-20261223-05 | 2026-12-23 | OpenAPI import with parameters, socket server secret, OAuth 2.0 token | #feature #security #cli #socket-server | [2026-12](2026-12.md) |
 | U-20261223-04 | 2026-12-23 | Cassette, DNS override and tracing can be switched on for a whole run | #feature #connection #observability #cli | [2026-12](2026-12.md) |
@@ -134,7 +135,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | File | Period | Entries |
 |---|---|---:|
-| [2026-12.md](2026-12.md) | 2026-12 | 6 |
+| [2026-12.md](2026-12.md) | 2026-12 | 7 |
 | [2026-11.md](2026-11.md) | 2026-11 | 2 |
 | [2026-10.md](2026-10.md) | 2026-10 | 40 |
 | [2026-09.md](2026-09.md) | 2026-09 | 23 |

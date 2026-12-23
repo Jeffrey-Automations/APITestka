@@ -18,12 +18,14 @@ record-replay proxy、安全性檢測、平行執行 runner,以及給 Claude 用
 ## 目錄
 
 - [亮點](#亮點)
+- [需求](#需求)
 - [安裝](#安裝)
 - [快速開始](#快速開始)
 - [核心概念](#核心概念)
 - [功能總覽](#功能總覽)
   - [HTTP / 協定後端](#http--協定後端)
   - [資料層](#資料層)
+  - [Action 檔:變數、串接、重試與資料列](#action-檔變數串接重試與資料列)
   - [斷言、Diff 與 SLA](#斷言diff-與-sla)
   - [連線層](#連線層)
   - [模擬伺服器](#模擬伺服器)
@@ -31,6 +33,7 @@ record-replay proxy、安全性檢測、平行執行 runner,以及給 Claude 用
   - [報告與可觀測性](#報告與可觀測性)
   - [生態整合](#生態整合)
   - [CLI / 開發體驗](#cli--開發體驗)
+  - [pytest 外掛](#pytest-外掛)
   - [安全檢測](#安全檢測)
   - [OpenAPI 反推](#openapi-反推)
   - [測試即規格迴路](#測試即規格迴路)
@@ -68,6 +71,14 @@ record-replay proxy、安全性檢測、平行執行 runner,以及給 Claude 用
 | **MCP** | 一級支援 Claude Code,將框架曝露為 MCP 工具 |
 | **GUI** | 可選 PySide6 GUI:每個功能一頁的側邊欄、附歷史與環境的請求建構器、淺色與深色主題、英 / 繁中 / 简中 / 日、嵌入 Swagger UI |
 | **跨平台** | Windows、macOS、Linux,Python 3.11–3.14 |
+
+---
+
+## 需求
+
+- Python 3.11 以上。CI 在 Ubuntu、macOS 與 Windows 上測試 3.11、3.12、3.13 與 3.14。
+- 相依套件會自動安裝:`requests`、`Flask`、`httpx`、`defusedxml` 與 `je_action_core`。
+- 選用功能需要對應的 extras,見下方「安裝」。
 
 ---
 
@@ -545,6 +556,35 @@ apitestka spec check openapi.json --run tests/ --min-coverage 0.8               
 
 `python -m je_api_testka -e/-d/--execute_str` 與 `apitestka run` 在有動作丟出例外、或有請求被記錄為失敗時，會以狀態 1 結束；其餘動作仍會先執行完。`apitestka run` 還會把每筆失敗列在 stderr；路徑、設定檔或標籤導致沒有東西可執行時，以狀態 2 結束。使用 `--parallel` 時，請求會等待它 `depends_on` 的動作，以及用 `extract` 設定它所用變數的請求；請求以外的命令會在原本的位置單獨執行。由 [TestPioneer](https://github.com/Jeffrey-Automations/TestPioneer) 啟動時（它會設定 `TEST_PIONEER_ARTIFACT_DIR`），以相對名稱要求的報告（HTML、JSON、XML、JUnit、Markdown、Allure、badge）會寫到該目錄底下，因此流程不必再為它寫 `artifacts:`。
 
+### pytest 外掛
+
+安裝套件時會註冊一個 pytest 外掛(entry point `pytest11` → `je_api_testka.pytest_plugin.plugin`),
+它會收集 action 檔,並提供三個 fixture。
+
+**把 action 檔當成測試。** 檔名以 `.apitestka.json` 結尾的每個檔案都是一個測試。失敗時每個失敗的 action 或請求各列
+一行,而且不會把紀錄或變數留給下一個測試:
+
+```bash
+pytest tests/ --apitestka-env envs/dev.json     # runs tests/login.apitestka.json as the test "login"
+```
+
+`--apitestka-env` 可以重複;pytest ini 檔的 `apitestka_env` 列出每次都要載入的設定檔。
+
+| Fixture | 測試得到什麼 |
+|---|---|
+| `apitestka_record` | 全域的 `test_record_instance`,測試後清空 |
+| `apitestka_clean_record` | 在測試前後都清空全域紀錄 |
+| `apitestka_mock_server` | 在背景執行緒、`127.0.0.1` 上的全新 `FlaskMockServer`;埠號來自 `unused_tcp_port_factory`,所以需要 `pytest-asyncio` |
+
+```python
+from je_api_testka import test_api_method_requests
+
+
+def test_health(apitestka_record):
+    test_api_method_requests("get", "https://httpbin.org/get", result_check_dict={"status_code": 200})
+    assert not apitestka_record.error_record_list
+```
+
 ### 安全檢測
 
 ```python
@@ -715,7 +755,7 @@ APITESTKA_AI_BACKEND=anthropic apitestka mcp            # any entry point, no co
 ## Claude 用的 MCP Server
 
 APITestka 內建 [MCP](https://modelcontextprotocol.io/) server,讓 Claude 等
-MCP-compatible client 可以直接驅動本框架。共曝露八個工具:
+MCP-compatible client 可以直接驅動本框架。共曝露十一個工具:
 
 | Tool | 用途 |
 |---|---|
@@ -725,6 +765,9 @@ MCP-compatible client 可以直接驅動本框架。共曝露八個工具:
 | `apitestka_har_import` | HAR 檔 → action list |
 | `apitestka_render_markdown` | 從目前紀錄產 Markdown 報告 |
 | `apitestka_records_to_openapi` | 從測試紀錄或存下的報告(`report_paths`)反推 OpenAPI 文件 |
+| `apitestka_check_spec` | 用 OpenAPI 文件檢查紀錄:不符之處、文件沒有的請求、涵蓋率 |
+| `apitestka_verify_contract` | 對執行中的 provider 重播 consumer 契約 |
+| `apitestka_compare_contract` | 不執行 provider,直接比對 consumer 契約與 OpenAPI 文件 |
 | `apitestka_clear_records` | 清空測試紀錄 |
 | `apitestka_get_records` | 拿目前的成功 / 失敗紀錄 |
 
@@ -767,7 +810,7 @@ je_api_testka/
 ├── httpx_wrapper/           # httpx 同步 + 非同步 wrapper
 ├── integrations/            # 通知、PR comment、匯入器
 ├── mcp_server/              # Claude / MCP server
-├── pytest_plugin/           # pytest fixtures
+├── pytest_plugin/           # pytest fixtures、把 action 檔當測試
 ├── requests_wrapper/        # requests wrapper
 ├── runner/                  # Parallel / tag / dependency runner
 ├── security/                # Auth、fuzz、header / CORS / SSRF / rate limit / CVE

@@ -160,3 +160,25 @@ TestPioneer 啟動 runner 時會把 ``TEST_PIONEER_ARTIFACT_DIR`` 設為該次�
 
 沒有 ``-o`` 時文件印到 stdout。沒給任何來源、或 ``--run`` 的路徑不存在時結束碼是 2；
 找不到任何成功紀錄時結束碼是 1，而且不寫檔。
+
+在 pytest 裡執行動作檔
+----------------------
+
+安裝套件時會一併安裝 pytest 外掛。檔名以 ``.apitestka.json`` 結尾的每個檔案都會被收集成一個測試，與用 Python 寫的測試
+一起執行：
+
+.. code-block:: bash
+
+   pytest tests/ --apitestka-env envs/dev.json
+   pytest tests/login.apitestka.json
+
+.. code-block:: ini
+
+   [pytest]
+   apitestka_env = envs/base.json
+
+* 測試失敗時，每個失敗的動作或請求各列一行；檔案沒有任何動作或無法讀取時也算失敗。
+* 先載入 ``apitestka_env`` 的設定檔（路徑相對於 ini 檔），再載入 ``--apitestka-env`` 的設定檔，後者可以重複。
+* 測試紀錄一開始是空的，結束後會清空，變數也會恢復原狀，所以檔案之間互不依賴。``conftest.py`` 設定的變數看得到。
+* 檔案開啟的模擬伺服器、cassette 或 DNS override 會一直維持，直到有人關閉。
+* 報告由 pytest 產生，例如 ``--junitxml``。

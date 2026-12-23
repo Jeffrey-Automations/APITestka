@@ -27,6 +27,7 @@ server for Claude, and more.
 - [Feature Map](#feature-map)
   - [HTTP / Protocol Backends](#http--protocol-backends)
   - [Data Layer](#data-layer)
+  - [Action files: variables, chaining, retries and data rows](#action-files-variables-chaining-retries-and-data-rows)
   - [Assertions, Diffs and SLAs](#assertions-diffs-and-slas)
   - [Connection Layer](#connection-layer)
   - [Mock Server](#mock-server)
@@ -576,7 +577,16 @@ apitestka spec check openapi.json --run tests/ --min-coverage 0.8               
 ### pytest Plugin
 
 Installing the package registers a pytest plugin (entry point `pytest11` → `je_api_testka.pytest_plugin.plugin`)
-with three fixtures:
+that collects action files and adds three fixtures.
+
+**Action files as tests.** Every file whose name ends in `.apitestka.json` is one test. It fails with one line per
+failed action or request, and leaves no records or variables behind for the next test:
+
+```bash
+pytest tests/ --apitestka-env envs/dev.json     # runs tests/login.apitestka.json as the test "login"
+```
+
+`--apitestka-env` can be repeated; `apitestka_env` in the pytest ini file lists profiles to load every time.
 
 | Fixture | What it gives the test |
 |---|---|
@@ -778,7 +788,7 @@ Any other provider plugs in the same way: subclass `AIBackend` and implement `co
 ## MCP Server for Claude
 
 APITestka ships an [MCP](https://modelcontextprotocol.io/) server so Claude (and any other
-MCP-compatible client) can drive the framework. Eight tools are exposed:
+MCP-compatible client) can drive the framework. Eleven tools are exposed:
 
 | Tool | Purpose |
 |---|---|
@@ -788,6 +798,9 @@ MCP-compatible client) can drive the framework. Eight tools are exposed:
 | `apitestka_har_import` | HAR file → action list |
 | `apitestka_render_markdown` | Markdown report from current records |
 | `apitestka_records_to_openapi` | Reconstruct an OpenAPI document from the record or saved reports (`report_paths`) |
+| `apitestka_check_spec` | Check the records against an OpenAPI document: drift, undocumented requests, coverage |
+| `apitestka_verify_contract` | Replay a consumer contract against a running provider |
+| `apitestka_compare_contract` | Compare a consumer contract with an OpenAPI document, without running the provider |
 | `apitestka_clear_records` | Wipe the test record |
 | `apitestka_get_records` | Return successes / failures |
 
@@ -830,7 +843,7 @@ je_api_testka/
 ├── httpx_wrapper/           # httpx sync + async wrapper
 ├── integrations/            # Notifications, PR comments, importers
 ├── mcp_server/              # Claude / MCP server
-├── pytest_plugin/           # pytest fixtures
+├── pytest_plugin/           # pytest fixtures, action files as tests
 ├── requests_wrapper/        # requests wrapper
 ├── runner/                  # Parallel runner, tag filter, dependency runner
 ├── security/                # Auth helpers, fuzz, header / CORS / SSRF / rate-limit / CVE
