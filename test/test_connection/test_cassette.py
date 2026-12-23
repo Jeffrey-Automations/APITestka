@@ -57,3 +57,33 @@ def test_executor_cassette_lookup_returns_empty_when_missing(tmp_path):
         }],
     ])
     assert next(iter(record.values())) == {}
+
+
+def _state(body, status=200):
+    return CassetteRecord(method="GET", url="https://x.invalid/job", request_body="",
+                          response_status=status, response_body=body)
+
+
+def _bodies(cassette):
+    return [record.response_body for record in cassette.responses("GET", "https://x.invalid/job")]
+
+
+def test_responses_to_one_request_keep_their_order(tmp_path):
+    path = str(tmp_path / "data.json")
+    cassette = Cassette(path)
+    for body in ("wait", "wait", "done", "done", "done"):
+        cassette.append(_state(body))
+    assert _bodies(Cassette(path)) == ["wait", "wait", "done"], "the last one answers what follows, so it is kept once"
+    cassette.append(_state("gone", 404))
+    assert _bodies(Cassette(path)) == ["wait", "wait", "done", "done", "done", "gone"]
+    assert cassette.get("GET", "https://x.invalid/job").response_body == "gone"
+    assert len(cassette.items()) == 6
+
+
+def test_put_replaces_the_whole_sequence(tmp_path):
+    cassette = Cassette(str(tmp_path / "data.json"))
+    for body in ("one", "two", "two"):
+        cassette.append(_state(body))
+    cassette.put(_state("only"))
+    cassette.append(_state("next"))
+    assert _bodies(cassette) == ["only", "next"]

@@ -28,6 +28,24 @@ JSON 關鍵字驅動測試
        ]
    }
 
+清理:``teardown``
+------------------
+
+.. code-block:: json
+
+   {
+       "api_testka": [
+           ["AT_test_api_method", {"http_method": "post", "test_url": "{{base}}/items", "json": {"name": "a"},
+                                   "extract": {"item": "json.id"}}]
+       ],
+       "teardown": [
+           ["AT_test_api_method", {"http_method": "delete", "test_url": "{{base}}/items/{{item}}"}]
+       ]
+   }
+
+``teardown`` 的動作最後才依書寫順序執行,即使前面的動作失敗或執行被中斷也會跑。它自己失敗時,整次執行也算失敗。
+``--tag`` 不會略過它,除非沒有選到任何動作。
+
 透過 Python 執行 JSON 檔案
 ----------------------------
 

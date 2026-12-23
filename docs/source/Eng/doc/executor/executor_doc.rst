@@ -28,6 +28,24 @@ Create a JSON file (e.g., ``test_actions.json``):
        ]
    }
 
+Cleaning up: ``teardown``
+-------------------------
+
+.. code-block:: json
+
+   {
+       "api_testka": [
+           ["AT_test_api_method", {"http_method": "post", "test_url": "{{base}}/items", "json": {"name": "a"},
+                                   "extract": {"item": "json.id"}}]
+       ],
+       "teardown": [
+           ["AT_test_api_method", {"http_method": "delete", "test_url": "{{base}}/items/{{item}}"}]
+       ]
+   }
+
+The ``teardown`` actions run last and in the order they are written, even when an action before them failed or the run
+was interrupted. A failure there fails the run too. ``--tag`` does not leave them out, unless it selects nothing.
+
 Executing JSON Files via Python
 -------------------------------
 

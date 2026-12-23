@@ -82,8 +82,8 @@ What to know about a cassette in use:
 * It covers the ``requests``, ``httpx`` and GraphQL backends. WebSocket, SSE and gRPC go to the network.
 * A request is recognised by its method, URL and body. Headers are not compared, so the same URL with
   another token gets the same answer; use a second cassette for that.
-* Each request has one response, the last one. While recording, a retry or a poll goes out every time; a replay
-  gets the final answer at once.
+* A request that was sent several times keeps all its responses. A replay gives them in the same order, so a poll
+  goes through the same states, and the last one answers everything after that.
 * Request headers are not stored and ``Set-Cookie`` values are masked. URLs, request bodies and response bodies
   are stored as they are, so record with test accounts and look through a cassette before sharing it. A replayed
   response has no ``Content-Length`` or ``Content-Encoding`` header: its body is stored decoded.

@@ -277,6 +277,9 @@ apitestka run tests.json --env envs/dev.json --var user=ann --parallel 4 --repor
 变量未定义时该 action 会失败:请求不会发送,报告里看得到这笔失败,运行以状态 1 结束。请求或 `extract` 失败时,
 原本要设置的变量会被移除,之后的 action 不会用到旧值。模拟服务器与模板命令的 placeholder 保持原样。
 
+文件里可以在 `"api_testka"` 旁边再放一个列表 `"teardown": [...]`。它最后运行,即使前面的动作失败或运行被中断也会执行,
+而且能使用前面 `extract` 的变量,适合用来删除测试数据。
+
 `AT_for_each_row` 会对 CSV、TSV、JSON 文件(`data_file`)或内嵌 `rows` 列表的每一行执行一次 actions,列就是变量。
 
 ### 断言、Diff 与 SLA
@@ -348,8 +351,8 @@ apitestka run tests/ --cassette tape.json --cassette-mode replay --dns api.examp
 ```
 
 `auto` 会用开始时 cassette 里已有的响应,其他的才发送并录下;`replay` 完全不使用网络;`record` 会全部重新发送。`requests`、
-`httpx` 与 GraphQL 的请求都会经过它,WebSocket、SSE 与 gRPC 不会。请求以 method、URL 与内容识别,所以每一种只保存
-最后一个响应:录制时,重试与轮询每次都会发送;重放时则直接得到最后的答案。请求标头不会保存,cookie 的值会被遮蔽,但 URL 与内容会原样保存,所以请用
+`httpx` 与 GraphQL 的请求都会经过它,WebSocket、SSE 与 gRPC 不会。请求以 method、URL 与内容识别,发送多次的请求
+重放时会依同样的顺序得到各次的响应,之后都是最后一个。请求标头不会保存,cookie 的值会被遮蔽,但 URL 与内容会原样保存,所以请用
 测试账号录制。`AT_stop_cassette` 与 `AT_clear_dns_override` 可以关闭。
 
 `cert`、`proxies`(单个 URL,或 scheme 对应 URL)与 `verify` 在 `requests` 和两种 `httpx` 后端的用法相同,

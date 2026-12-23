@@ -1,5 +1,5 @@
 from dataclasses import replace
-from typing import Any, List, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 from je_action_core import (
     ActionExecutor,
@@ -129,6 +129,8 @@ def _render_template(payload: Any, strict: bool = True) -> Any:
 
 # The action list key and the error texts; the dispatch itself is je_action_core's (workspace L-6).
 ACTION_LIST_KEY: str = "api_testka"
+#: The other list of an action document: what runs after the actions, whatever happened to them.
+TEARDOWN_KEY: str = "teardown"
 _SETTINGS = ExecutorSettings(
     rules=ActionListRules(ACTION_LIST_KEY, error=APITesterExecuteException, missing_message=executor_list_error,
                           not_list_message=executor_list_error, empty_message=executor_list_error),
@@ -136,6 +138,18 @@ _SETTINGS = ExecutorSettings(
     reporter=ActionLogReporter(),
     read_json=read_action_json,
 )
+
+
+def teardown_actions(document: Any) -> List[list]:
+    """
+    Return the ``teardown`` list of an action document, or an empty list when it has none.
+
+    :raises APITesterExecuteException: when it is not a list.
+    """
+    actions = document.get(TEARDOWN_KEY, []) if isinstance(document, Mapping) else []
+    if not isinstance(actions, list):
+        raise APITesterExecuteException(f"{TEARDOWN_KEY} must be a list of actions")
+    return actions
 
 
 def _registry() -> CommandRegistry:
@@ -278,6 +292,23 @@ class Executor(ActionExecutor):
             "AT_generate_junit_report": generate_junit_report,
             "AT_generate_allure_report": generate_allure_report,
         }
+
+    def execute_action(self, action_list: Any) -> Dict[str, Any]:
+        """
+        Run every action and return the records; the ``teardown`` actions of a document run last.
+
+        They run even when the actions before them failed or were interrupted.
+        """
+        teardown = teardown_actions(action_list)
+        if not teardown:
+            return super().execute_action(action_list)
+        actions = self.settings.rules.extract(action_list)
+        records: Dict[str, Any] = {}
+        try:
+            records.update(super().execute_action(actions))
+        finally:
+            records.update(super().execute_action(teardown))
+        return records
 
     def _step(self, action: Any) -> ActionStep:
         """The action's options and arguments, without the runner metadata (id, depends_on, tags)."""

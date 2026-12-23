@@ -289,6 +289,9 @@ An undefined variable fails the action: nothing is sent, the failure is in the r
 When a request or its `extract` fails, the variables it was to set are removed, so no later action uses an old value.
 Mock and template commands keep their placeholders.
 
+A file may have a second list, `"teardown": [...]`, next to `"api_testka"`. It runs last, even when the actions before it
+failed or the run was interrupted, and can use what they extracted: the place to delete test data.
+
 `AT_for_each_row` runs its actions once per row of a CSV, TSV or JSON file (`data_file`) or of an inline `rows` list,
 with the columns as variables.
 
@@ -362,8 +365,8 @@ apitestka run tests/ --cassette tape.json --cassette-mode replay --dns api.examp
 
 `auto` answers what the cassette held at the start and records the rest, `replay` never uses the network and
 `record` sends everything again. Every `requests`, `httpx` and GraphQL request goes through it; WebSocket, SSE and gRPC do
-not. A request is recognised by method, URL and body, so a cassette holds one response for each, the
-last one: a retry or a poll that is recorded goes out every time, and a replay gets its final answer at once. Request headers are not stored and cookie values are masked, but URLs and bodies are
+not. A request is recognised by method, URL and body, and one that was sent several times
+gets its responses back in the same order, the last one from then on. Request headers are not stored and cookie values are masked, but URLs and bodies are
 stored as they are, so record with test accounts. `AT_stop_cassette` and `AT_clear_dns_override` switch them off.
 
 `cert`, `proxies` (one URL or a scheme-to-URL mapping) and `verify` work the same on the `requests` and both
