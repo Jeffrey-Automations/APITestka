@@ -93,7 +93,12 @@ async def _request_or_replay(client_options: dict, http_method: str, test_url: s
 
 
 async def send_httpx_requests_async(
-    http_method: str, test_url: str, timeout: int = 5, http2: bool = False, verify: bool = True, **kwargs
+    http_method: str,
+    test_url: str,
+    timeout: int = 5,  # NOSONAR S7483: httpx's own limit for each network operation as well.
+    http2: bool = False,
+    verify: bool = True,
+    **kwargs
 ) -> Response:
     """
     發送 HTTP 請求，支援多種方法 (GET, POST, PUT...)

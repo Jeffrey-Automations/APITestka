@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import ssl
 from pathlib import Path
-from typing import Any, Dict, Mapping, Optional, Tuple, Union
+from typing import Any, Dict, Mapping, Optional, Tuple
 
 import httpx
 
@@ -20,11 +20,11 @@ _CLIENT_ONLY = ("http1", "http2", "proxy", "mounts", "limits", "trust_env", "tra
                 "event_hooks", "base_url", "default_encoding", "cookies")
 _SCHEME_END: str = "://"
 
-Verify = Union[bool, str, ssl.SSLContext]
-Cert = Union[str, Tuple[str, str], list]
+Verify = bool | str | ssl.SSLContext
+Cert = str | Tuple[str, str] | list
 
 
-def tls_context(verify: Verify, cert: Optional[Cert] = None) -> Union[bool, ssl.SSLContext]:
+def tls_context(verify: Verify, cert: Optional[Cert] = None) -> bool | ssl.SSLContext:
     """Return what httpx takes as ``verify``: a flag, or a context holding the CA bundle and client certificate."""
     if isinstance(verify, bool) and cert is None:
         return verify
@@ -45,7 +45,7 @@ def _mount_pattern(scheme: str) -> str:
     return scheme if _SCHEME_END in scheme else f"{scheme}{_SCHEME_END}"
 
 
-def proxy_mounts(proxies: Union[str, Mapping[str, Optional[str]]], transport_class: type,
+def proxy_mounts(proxies: str | Mapping[str, Optional[str]], transport_class: type,
                  **transport_options: Any) -> Dict[str, Any]:
     """Return httpx ``mounts`` that send each scheme through its proxy (``None``: no proxy)."""
     by_scheme = {"all": proxies} if isinstance(proxies, str) else proxies

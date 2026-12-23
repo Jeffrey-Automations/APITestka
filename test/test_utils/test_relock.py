@@ -81,3 +81,10 @@ def test_main_builds_the_upgrade_options(monkeypatch):
     assert seen["upgrades"] == ["-P", "a", "-P", "b"]
     relock.main(["--upgrade"])
     assert seen["upgrades"] == ["--upgrade"]
+
+
+@pytest.mark.parametrize("workflow", sorted((REPO_ROOT / ".github" / "workflows").glob("*.yml")), ids=lambda path: path.name)
+def test_a_one_line_run_step_is_valid_yaml(workflow):
+    # "run: pip install --only-binary :all: -r x" is not YAML: a plain value cannot hold ": ".
+    plain = re.compile(r"^\s*(?:- )?run: (?![|>\"'])(.*)$", re.M)
+    assert [step for step in plain.findall(workflow.read_text(encoding="utf-8")) if ": " in step] == []

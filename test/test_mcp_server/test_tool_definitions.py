@@ -123,7 +123,8 @@ def test_check_spec_tool(recorded):
     result = dispatch_tool("apitestka_check_spec", {"spec_path": spec})
     assert (result["ok"], result["coverage"], result["uncovered"]) == (True, 0.5, ["POST /post"])
     result = dispatch_tool("apitestka_check_spec", {"spec_path": spec, "min_coverage": 0.8})
-    assert result["ok"] is False and result["failures"]
+    assert result["ok"] is False
+    assert result["failures"]
     json.dumps(result)
 
 

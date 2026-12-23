@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 
-pytest_plugins = ["pytester"]
 PLUGIN = "je_api_testka.pytest_plugin.plugin"
 ROOT = str(Path(__file__).parents[2])
 

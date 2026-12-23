@@ -70,7 +70,8 @@ class TestVariables:
         with FailureCount() as failures:
             [result] = _run([REQUEST, {"http_method": "get", "test_url": f"{mock_url}/get",
                                        "headers": {"Authorization": "Bearer {{token}}"}}])
-        assert "APIUndefinedVariableException" in result and message in result
+        assert "APIUndefinedVariableException" in result
+        assert message in result
         assert "render_variables" in result
         assert failures.failed == 1
         assert record.test_record_list == []
@@ -135,7 +136,8 @@ class TestExtract:
         with FailureCount() as failures:
             [result] = _run([REQUEST, {"http_method": "get", "test_url": f"{mock_url}/get",
                                        "extract": {"token": "json.token"}}])
-        assert "APIExtractException" in result and "token (json.token)" in result
+        assert "APIExtractException" in result
+        assert "token (json.token)" in result
         assert failures.failed == 1
         assert variable_store.snapshot() == {}
 

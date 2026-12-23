@@ -98,8 +98,8 @@ def _shown(actual: Any) -> str:
 
 def _operator_mismatch(actual: Any, operator: str, operand: Any) -> Optional[str]:
     if operator == _EXISTS:
-        found = actual is not MISSING
-        return None if found == bool(operand) else f"should {'exist' if operand else 'not exist'}"
+        wanted = "exist" if operand else "not exist"
+        return None if (actual is not MISSING) == bool(operand) else f"should {wanted}"
     if operator not in OPERATORS:
         raise APITesterException(
             f"unknown operator {operator}; expected one of {', '.join(OPERATORS)}. "

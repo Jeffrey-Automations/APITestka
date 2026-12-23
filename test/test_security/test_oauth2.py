@@ -129,7 +129,8 @@ def test_a_cassette_never_holds_the_token_and_replays_without_one(endpoint, tmp_
         execute_action(_login_and_call(base))
     text = tape.read_text(encoding="utf-8")
     assert len(json.loads(text)) == 1
-    assert TOKEN not in text and CLIENT_SECRET not in text
+    assert TOKEN not in text
+    assert CLIENT_SECRET not in text
     with cassette_in_use(str(tape), "replay"):
         execute_action(_login_and_call(base))
     assert len(seen) == 1

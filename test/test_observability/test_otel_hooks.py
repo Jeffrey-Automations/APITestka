@@ -83,7 +83,8 @@ def test_every_request_gets_a_span(send, spans, mock_url):
     assert dict(good.attributes)["http.status_code"] == 200
     assert good.status.is_unset
     assert dict(bad.attributes)["http.status_code"] == 500
-    assert not bad.status.is_ok and not bad.status.is_unset
+    assert not bad.status.is_ok
+    assert not bad.status.is_unset
     assert "private" not in bad.name + str(dict(bad.attributes))
 
 

@@ -75,7 +75,18 @@ def _run_files(files: List[str], options: SuiteOptions) -> int:
     return sum(run_action_file(file, options) for file in files)
 
 
+class _PreparationError(Exception):
+    """An option of the run names something that cannot be used."""
+
+
 def _prepare(args: argparse.Namespace) -> None:
+    try:
+        _apply_options(args)
+    except (APITesterException, OSError, TypeError, ValueError) as error:
+        raise _PreparationError(str(error)) from error
+
+
+def _apply_options(args: argparse.Namespace) -> None:
     executor.allow_packages(*args.allow_package)
     for profile in args.env:
         load_env_profile(profile)
@@ -119,15 +130,18 @@ def cmd_run(args: argparse.Namespace) -> int:
         return EXIT_USAGE
     try:
         _prepare(args)
-    except (APITesterException, OSError, TypeError, ValueError) as error:
+        return _run_and_report(args, target)
+    except _PreparationError as error:
         _tell(str(error))
         return EXIT_USAGE
-    options = SuiteOptions(tuple(args.tag), args.include_untagged, args.parallel)
-    try:
-        with FailureCount() as failures:
-            count = _run_files(_action_files(target), options)
     finally:
         _tidy_up(args)
+
+
+def _run_and_report(args: argparse.Namespace, target: Path) -> int:
+    options = SuiteOptions(tuple(args.tag), args.include_untagged, args.parallel)
+    with FailureCount() as failures:
+        count = _run_files(_action_files(target), options)
     if args.tag and not count:
         _tell(f"no action has a tag of {', '.join(args.tag)}")
         return EXIT_USAGE

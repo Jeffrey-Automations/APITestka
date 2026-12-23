@@ -213,12 +213,12 @@ def run_step(step: ActionStep, call: Callable[[], Any]) -> Any:
     attempts = step.policy.max_attempts if step.policy else 1
     for number in range(1, attempts + 1):
         result, raised, failures = _attempt(step, call)
-        if raised is None and not failures:
-            return result
-        if number == attempts or isinstance(raised, _NOT_RETRIED):
+        passed = raised is None and not failures
+        if passed or number == attempts or isinstance(raised, _NOT_RETRIED):
             break
         delay = step.policy.compute_delay(number)
         apitestka_logger.info(f"{step.name} attempt {number} of {attempts} failed, next in {delay:.2f}s")
         time.sleep(delay)
-    _settle_failure(step, raised, failures)
+    if not passed:
+        _settle_failure(step, raised, failures)
     return result

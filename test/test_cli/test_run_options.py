@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import socket
 import xml.etree.ElementTree as ElementTree  # nosec B405 - reads a report this test wrote
 
 import pytest
@@ -135,11 +136,13 @@ def test_a_run_can_be_replayed_without_the_server(tmp_path, mock_url):
 
 
 def test_a_cassette_that_cannot_be_read(tmp_path, capsys):
+    resolve = socket.getaddrinfo
     tape = tmp_path / "tape.json"
     tape.write_text("{", encoding="utf-8")
     path = _write(tmp_path / "a.json", [["AT_fake_word"]])
     assert main(["run", path, "--dns", "a.invalid=127.0.0.1", "--cassette", str(tape)]) == 2
     assert "cannot read the cassette" in capsys.readouterr().err
+    assert socket.getaddrinfo is resolve  # --dns was applied first and must not outlive the run
 
 
 @pytest.mark.parametrize("value", ["host", "host=", "=127.0.0.1"])
