@@ -7,6 +7,7 @@ from requests import Response, Session, delete, get, head, options, patch, post,
 from requests.structures import CaseInsensitiveDict
 
 from je_api_testka.connection.cassette_session import active_cassette
+from je_api_testka.connection.connection_options import with_auth_pair
 from je_api_testka.requests_wrapper.requests_cassette import SESSION_PREFIX, send_through_cassette
 from je_api_testka.requests_wrapper.requests_data import get_requests_data
 from je_api_testka.utils.exception.exception_tags import (
@@ -89,7 +90,7 @@ def send_requests(http_method: str, test_url: str, verify: bool = True, timeout:
         f"timeout: {timeout} allow_redirects: {allow_redirects} options: {option_names(kwargs)}"
     )
     method = get_http_method(http_method)
-    call = {"verify": verify, "timeout": timeout, "allow_redirects": allow_redirects, **kwargs}
+    call = {"verify": verify, "timeout": timeout, "allow_redirects": allow_redirects, **with_auth_pair(kwargs)}
     cassette = active_cassette()
     with trace_request(http_method.lower().removeprefix(SESSION_PREFIX), test_url) as span:
         if cassette is None:
@@ -129,11 +130,22 @@ def test_api_method_requests(http_method: str, test_url: str,
                              verify: bool = True, timeout: int = 5, allow_redirects: bool = False,
                              **kwargs) -> None | Response | dict[str, str] | dict[str, Response | dict[str, str]]:
     """
-    測試 API 方法，記錄請求與回應，並可進行結果檢查
-    Test API method, record request/response, and optionally check result
+    Send a request with ``requests``, check the answer and record it.
 
-    ``soap=True`` sends ``Content-Type: application/soap+xml`` unless ``headers`` sets one. A 4xx or 5xx
-    response is a failure unless ``result_check_dict["status_code"]`` expects it.
+    :param http_method: ``get``, ``post``, ``put``, ``patch``, ``delete``, ``head`` or ``options``; with the prefix
+        ``session_`` the connection and the cookies are kept for the next request.
+    :param test_url: the URL to send the request to.
+    :param soap: send ``Content-Type: application/soap+xml`` unless ``headers`` sets one.
+    :param record_request_info: keep a passed request in the test record; failures are always kept.
+    :param clean_record: empty the test record first.
+    :param result_check_dict: what must hold, see the guide on checks. A status of 400 or more is a failure
+        unless ``status_code`` expects it.
+    :param verify: check the server's certificate, or a file with the certificates to trust.
+    :param timeout: seconds to wait.
+    :param allow_redirects: follow redirects.
+    :param kwargs: any option of ``requests.request``, such as ``headers``, ``params``, ``json`` or ``data``.
+    :return: ``{"response": ..., "response_data": {...}}``, or ``None`` when the request or a check failed; the
+        reason is then in the test record.
     """
     settings = {"record_request_info": record_request_info, "clean_record": clean_record,
                 "result_check_dict": result_check_dict}

@@ -1,112 +1,131 @@
-================
-Result Assertion
-================
+======
+Checks
+======
 
-Pass a ``result_check_dict`` to automatically assert response fields:
+``result_check_dict`` says what must hold for an answer. Every request command takes it: HTTP, WebSocket, SSE, GraphQL and gRPC.
 
-.. code-block:: python
+.. code-block:: json
 
-   from je_api_testka import test_api_method_requests
+   ["AT_test_api_method", {
+     "http_method": "get", "test_url": "https://api.example.invalid/items",
+     "result_check_dict": {
+       "status_code": {"$in": [200, 206]},
+       "json.items[0].id": {"$type": "integer", "$gt": 0},
+       "$.items[*].name": {"$length": {"$gte": 1}},
+       "headers.Content-Type": {"$regex": "^application/json"},
+       "request_time_sec": {"$lt": 2}
+     }
+   }]
 
-   # This will raise APIAssertException if status_code is not 200
-   test_api_method_requests(
-       "get",
-       "http://httpbin.org/get",
-       result_check_dict={"status_code": 200}
-   )
+Every entry must hold. The first one that does not is the reason of the failure.
 
-Assertable Fields
------------------
-
-You can assert on any field in the response data:
+What to check
+-------------
 
 .. list-table::
    :header-rows: 1
-   :widths: 30 70
+   :widths: 45 55
 
-   * - Field
-     - Description
+   * - Key
+     - What it is
    * - ``status_code``
-     - HTTP status code
-   * - ``text``
-     - Response body as text
-   * - ``content``
-     - Response body as bytes
-   * - ``headers``
-     - Response headers
-   * - ``cookies``
-     - Response cookies
-   * - ``encoding``
-     - Response encoding
-   * - ``elapsed``
-     - Time elapsed for the request
+     - The status
+   * - ``json.data.items[0].id``
+     - A value in the JSON body
+   * - ``$.items[*].id``
+     - A JSONPath over the JSON body (``schema`` extra). One match gives that value, several give their list
+   * - ``headers.Content-Type``
+     - A header; upper and lower case do not matter
+   * - ``cookies.session``
+     - A cookie
+   * - ``text``, ``content``
+     - The body as text, as bytes
    * - ``request_time_sec``
-     - Request duration in seconds
-   * - ``request_method``
-     - HTTP method used
-   * - ``request_url``
-     - Request URL
-   * - ``request_body``
-     - Request body sent
-   * - ``start_time``
-     - Request start time
-   * - ``end_time``
-     - Request end time
+     - How long the request took
+   * - ``request_url``, ``request_method``, ``request_body``
+     - What was sent
+   * - ``encoding``, ``elapsed``, ``start_time``, ``end_time``, ``history``
+     - The other fields of the :doc:`test record <../test_record/test_record_doc>`
 
-Paths and operators
--------------------
+The JSON body is there for every status, so an error answer can be checked like any other. Messages of
+:doc:`other protocols <../protocols/protocols_doc>` have keys of their own, such as ``events[0].data``.
 
-A key can also be a dotted path below a field (``json.data.items[0].id``, ``headers.Content-Type``,
-``cookies.session``) or a JSONPath over the JSON body (``$.items[*].id``, needs the ``schema`` extra). One
-JSONPath match gives that value, several give the list of them. The JSON body is available for every status.
+How to check
+------------
 
-A value is compared for equality, unless it is an object whose keys all start with ``$``: then each key is
-an operator and all of them must hold. Write ``{"$eq": {...}}`` to compare with an object that looks like that.
-
-.. code-block:: python
-
-   test_api_method_requests(
-       "get",
-       "https://api.example.invalid/items/7",
-       result_check_dict={
-           "status_code": {"$gte": 200, "$lt": 300},
-           "json.data.id": 7,
-           "headers.Content-Type": {"$regex": "^application/json"},
-           "$.data.tags[*]": {"$contains": "new"},
-       },
-   )
+A plain value must be equal. An object whose keys all start with ``$`` holds operators, and all of them must hold:
 
 .. list-table::
    :header-rows: 1
-   :widths: 35 65
+   :widths: 34 66
 
    * - Operator
-     - Meaning
+     - Holds when
    * - ``$eq``, ``$ne``
-     - Equal, not equal
+     - The value is equal, is not equal
    * - ``$gt``, ``$gte``, ``$lt``, ``$lte``
-     - Order; values of different types never match
+     - It is greater, at least, less, at most; values of different types never match
    * - ``$in``, ``$not_in``
-     - The value is, or is not, one of a list
+     - It is one of a list, is none of them
    * - ``$contains``, ``$not_contains``
-     - Substring, list item or object key
+     - It has this substring, list item or object key; does not have it
    * - ``$regex``
-     - Regular expression found in the value
+     - The regular expression is found in it
    * - ``$length``
-     - Length: a number, or another operator object
+     - It has this length: a number, or operators
    * - ``$type``
-     - ``string``, ``integer``, ``number``, ``boolean``, ``object``, ``array`` or ``null``
+     - It is a ``string``, ``integer``, ``number``, ``boolean``, ``object``, ``array`` or ``null``
    * - ``$exists``
-     - ``true``: the path must exist; ``false``: it must not
+     - ``true``: the path is there; ``false``: it is not
    * - ``$schema``
-     - JSON Schema the value must satisfy (``schema`` extra)
+     - It satisfies this JSON Schema (``schema`` extra)
 
-Expected error responses
-------------------------
+To compare with an object that looks like operators, write ``{"$eq": {...}}``.
 
-A 4xx or 5xx response is recorded as a failure, unless ``result_check_dict`` expects its ``status_code``.
-Then it is judged by the checks like any other response:
+Expected errors
+---------------
+
+A status of 400 or more is a failure, unless ``status_code`` expects it:
+
+.. code-block:: json
+
+   ["AT_test_api_method", {
+     "http_method": "get", "test_url": "https://api.example.invalid/items/0",
+     "result_check_dict": {"status_code": 404, "json.error.code": "not_found"}
+   }]
+
+JSON Schema and JSONPath on any value
+-------------------------------------
 
 .. code-block:: python
 
-   result_check_dict={"status_code": 404, "json.error.code": "not_found"}
+   from je_api_testka import check_json_schema, check_jsonpath
+
+   payload = {"data": {"id": 7}}
+   check_json_schema(payload, {"type": "object", "required": ["data"]})
+   check_jsonpath(payload, "$.data.id", expected=7)
+
+Both raise ``APIAssertException`` and need the ``schema`` extra.
+
+Snapshots
+---------
+
+``assert_snapshot`` stores a value the first time and compares with it from then on:
+
+.. code-block:: python
+
+   from je_api_testka import assert_snapshot
+
+   assert_snapshot("user-by-id", {"id": 7, "seen_at": "10:02"}, ignore_keys=["seen_at"])
+
+The files are in ``__snapshots__``, or in ``snapshot_dir``; commit them. ``update=True`` writes the new value.
+
+Response times of a whole run
+-----------------------------
+
+.. code-block:: json
+
+   ["AT_assert_sla", {"sla": {"max_ms": 2000, "p95_ms": 1500}}]
+
+fails when a request that passed took longer than ``max_ms``, or the 95th percentile is above ``p95_ms``. To compare with earlier
+runs, see :doc:`trends <../report/report_doc>`.

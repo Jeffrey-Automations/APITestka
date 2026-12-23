@@ -2,68 +2,53 @@
 Test Record
 ===========
 
-All API test results are automatically stored in a global ``test_record_instance``:
+Every request leaves a record in the process. Reports, trends, contracts and inferred documents are all made from it.
 
 .. code-block:: python
 
    from je_api_testka import test_api_method_requests, test_record_instance
 
-   test_api_method_requests("get", "http://httpbin.org/get")
-   test_api_method_requests("get", "http://invalid-url")
+   test_api_method_requests("get", "https://httpbin.org/get")
+   test_api_method_requests("get", "https://httpbin.org/status/500")
 
-   # Access successful test records
-   print(len(test_record_instance.test_record_list))
-
-   # Access error records
-   print(len(test_record_instance.error_record_list))
-
-   # Clean all records
+   passed = test_record_instance.test_record_list        # one dict per request that passed
+   failed = test_record_instance.error_record_list       # [what was asked, the reason] per request that failed
    test_record_instance.clean_record()
 
-Record Fields
--------------
-
-Each successful record contains the following fields:
+Fields
+------
 
 .. list-table::
    :header-rows: 1
-   :widths: 30 70
+   :widths: 45 55
 
    * - Field
-     - Description
+     - What it is
    * - ``status_code``
-     - HTTP status code
-   * - ``text``
-     - Response body as text
-   * - ``content``
-     - Response body as bytes
-   * - ``headers``
-     - Response headers
-   * - ``history``
-     - Redirect history
-   * - ``encoding``
-     - Response encoding
-   * - ``cookies``
-     - Response cookies
-   * - ``elapsed``
-     - Time elapsed
-   * - ``request_time_sec``
-     - Request duration in seconds
-   * - ``request_method``
-     - HTTP method used
-   * - ``request_url``
-     - Request URL, as text for every backend
-   * - ``request_body``
-     - Request body sent
-   * - ``start_time``
-     - Request start time
-   * - ``end_time``
-     - Request end time
+     - The status
+   * - ``text``, ``content``
+     - The body as text, as bytes
+   * - ``json``
+     - The body read as JSON, if it is
+   * - ``headers``, ``cookies``, ``encoding``, ``history``
+     - Headers, cookies, encoding and redirects of the answer
+   * - ``request_method``, ``request_url``, ``request_body``
+     - What was sent
+   * - ``request_time_sec``, ``elapsed``
+     - How long it took
+   * - ``start_time``, ``end_time``
+     - When
 
-Shared Request Records
-----------------------
+Records of :doc:`other protocols <../protocols/protocols_doc>` add their own, such as ``events`` and ``messages_received``.
 
-With ActionCore request-context support, HTTP wrappers can also capture RequestRecord v1 in an explicit run scope. Native responses and legacy reports keep their existing formats. HTTP and assertion failures retain the actual status; transport failures use null for unknown measurements. Successful calls with `record_request_info=False` are excluded; failures remain recorded. Bodies and headers are omitted by default. `from_legacy_record(..., capture_payload=True)` enables payload import and masks sensitive headers. Each context has independent records; `clean_record()` only clears the legacy singleton.
+The record holds passwords and tokens as they were sent. Reports mask them, see :doc:`Reports <../report/report_doc>`. It is one per process
+and safe to use from several threads.
+
+Records of one run
+------------------
+
+``RunContext`` keeps the requests of one run apart, in the format RequestRecord v1 that the other Automation projects share. It
+needs a release of ``je_action_core`` with ``request_context``; without it, the import raises ``RuntimeError``.
 
 .. code-block:: python
 
@@ -75,6 +60,10 @@ With ActionCore request-context support, HTTP wrappers can also capture RequestR
        test_api_method_requests("get", "http://localhost:8091/get")
    records_json = run.to_json()
 
-Canonical end times use the start timestamp plus monotonic elapsed time, so wall clock corrections cannot reverse the interval. Runner/configuration failures are distinct from connection and other transport errors.
-
-Invalid methods, URLs and options remain legacy configuration failures and produce no canonical executed-request record. Response evidence is retained before metadata conversion; wrapped TLS causes retain the TLS failure kind.
+* Bodies and headers are left out. ``from_legacy_record(..., capture_payload=True)`` takes them in and masks sensitive headers.
+* A failed check keeps the actual status. A request that got no answer has null for what was not measured.
+* A request that passed with ``record_request_info=False`` is left out; one that failed is kept.
+* A wrong method, URL or option is a mistake in the test and gives no record here. A TLS failure stays one when another
+  error wraps it.
+* The end time is the start plus the measured duration, so setting the clock cannot turn the two around.
+* ``clean_record()`` empties only the shared record, not a ``RunContext``.

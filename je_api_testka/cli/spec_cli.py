@@ -57,7 +57,7 @@ def configure_spec_parser(spec_parser: argparse.ArgumentParser) -> None:
     """Add the ``check`` action to the ``spec`` subcommand."""
     actions = spec_parser.add_subparsers(dest="spec_command", required=True)
     check = actions.add_parser("check", help="Check the committed OpenAPI document against the tests")
-    check.add_argument("spec", help="Committed OpenAPI document (JSON)")
+    check.add_argument("spec", help="Committed OpenAPI document (JSON or YAML)")
     check.add_argument("--run", action="append", default=[], metavar="PATH",
                        help="Action JSON file or directory to execute; repeatable")
     check.add_argument("--report", action="append", default=[], metavar="FILE",

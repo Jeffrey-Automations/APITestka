@@ -18,7 +18,7 @@ def test_parser_run_subcommand(tmp_path):
 def test_parser_import_defaults(tmp_path):
     parser = build_parser()
     args = parser.parse_args(["import", "in.json", "out.json"])
-    assert args.format == "openapi"
+    assert args.format == "auto"
 
 
 def test_main_invokes_import(tmp_path):

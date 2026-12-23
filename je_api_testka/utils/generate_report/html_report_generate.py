@@ -5,8 +5,8 @@ from typing import List, Tuple
 from je_api_testka.utils.exception.exception_tags import html_generate_no_data_tag
 from je_api_testka.utils.exception.exceptions import APIHTMLException
 from je_api_testka.utils.generate_report.report_path import report_path
+from je_api_testka.utils.generate_report.report_records import failure_records, success_records
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
-from je_api_testka.utils.test_record.test_record_class import test_record_instance
 
 
 def _cell(value) -> str:
@@ -143,73 +143,31 @@ __ROWS__
 
 def generate_html() -> Tuple[List, List]:
     """
-    生成 HTML 片段，包含成功與失敗的測試紀錄
-    Generate HTML fragments including success and failure test records
+    The test record as HTML fragments.
 
-    :return: (success_list, failure_list)
+    :return: one list for passed and one for failed requests.
     """
     apitestka_logger.info("html_report_generate.py generate_html")
-    if not test_record_instance.test_record_list and not test_record_instance.error_record_list:
+    successes, failures = success_records(), failure_records()
+    if not successes and not failures:
         raise APIHTMLException(html_generate_no_data_tag)
-    else:
-        success_list: list = []
-        for record_data in test_record_instance.test_record_list:
-            success_list.append(
-                _success_table.format(
-                    status_code=_cell(record_data.get("status_code")),
-                    text=_cell(record_data.get("text")),
-                    content=_cell(record_data.get("content")),
-                    headers=_cell(record_data.get("headers")),
-                    history=_cell(record_data.get("history")),
-                    encoding=_cell(record_data.get("encoding")),
-                    cookies=_cell(record_data.get("cookies")),
-                    elapsed=_cell(record_data.get("elapsed")),
-                    request_time_sec=_cell(record_data.get("request_time_sec")),
-                    request_method=_cell(record_data.get("request_method")),
-                    request_url=_cell(record_data.get("request_url")),
-                    request_body=_cell(record_data.get("request_body")),
-                    start_time=_cell(record_data.get("start_time")),
-                    end_time=_cell(record_data.get("end_time")),
-                )
-            )
-        failure_list: list = []
-        if test_record_instance.error_record_list:
-            for record_data in test_record_instance.error_record_list:
-                failure_list.append(
-                    _failure_table.format(
-                        http_method=_cell(record_data[0].get("http_method")),
-                        test_url=_cell(record_data[0].get("test_url")),
-                        soap=_cell(record_data[0].get("soap")),
-                        record_request_info=_cell(record_data[0].get("record_request_info")),
-                        clean_record=_cell(record_data[0].get("clean_record")),
-                        result_check_dict=_cell(record_data[0].get("result_check_dict")),
-                        error=_cell(record_data[1]),
-                    ),
-                )
+    success_list = [_success_table.format(**{name: _cell(record.get(name)) for name in SUCCESS_FIELDS})
+                    for record in successes]
+    failure_list = [_failure_table.format(**{name: _cell({**request, "error": error}.get(name))
+                                             for name in FAILURE_FIELDS})
+                    for request, error in failures]
     return success_list, failure_list
 
 
 def generate_html_report(html_file_name: str = "default_name") -> None:
     """
-    生成完整 HTML 報告並寫入檔案
-    Generate full HTML report and write to file
+    Write the test record as an HTML page.
 
-    :param html_file_name: 儲存的檔案名稱 (不含副檔名)
-                           File name to save (without extension)
+    :param html_file_name: path without ``.html``; the folder must exist.
+    :raises OSError: when the file cannot be written.
     """
     apitestka_logger.info(f"html_report_generate.py generate_html_report html_file_name: {html_file_name}")
     success_list, failure_list = generate_html()
-    try:
-        lock.acquire()  # 確保多執行緒安全 / Ensure thread safety
-        with open(report_path(html_file_name + ".html"), "w", encoding="utf-8") as file_to_write:
-            file_to_write.writelines(_html_string_head)
-            for success in success_list:
-                file_to_write.write(success)
-            for failure in failure_list:
-                file_to_write.write(failure)
-            file_to_write.writelines(_html_string_bottom)
-    except Exception as error:
-        # 錯誤輸出到 logger / Log error
-        apitestka_logger.error(repr(error))
-    finally:
-        lock.release()
+    # 確保多執行緒安全 / Ensure thread safety
+    with lock, open(report_path(html_file_name + ".html"), "w", encoding="utf-8") as file_to_write:
+        file_to_write.write("".join([_html_string_head, *success_list, *failure_list, _html_string_bottom]))

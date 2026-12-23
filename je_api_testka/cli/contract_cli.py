@@ -101,6 +101,6 @@ def configure_contract_parser(contract_parser: argparse.ArgumentParser) -> None:
 
     compare = actions.add_parser("compare", help="Check a contract against the provider's OpenAPI document")
     compare.add_argument("contract", help="Contract file")
-    compare.add_argument("openapi", help="Provider OpenAPI document (JSON)")
+    compare.add_argument("openapi", help="Provider OpenAPI document (JSON or YAML)")
     compare.add_argument("--json", action="store_true", help="Print the report as JSON")
     compare.set_defaults(func=_cmd_compare)

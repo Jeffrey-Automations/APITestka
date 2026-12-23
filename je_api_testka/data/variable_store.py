@@ -39,25 +39,30 @@ class VariableStore:
             self._scopes.reset(token)
 
     def set(self, name: str, value: Any) -> None:
+        """Set a variable."""
         with self._lock:
             holder = next((layer for layer in self._layers() if name in layer), self._values)
             holder[name] = value
 
     def get(self, name: str, default: Any = None) -> Any:
+        """The value of a variable, or ``default``."""
         with self._lock:
             return next((layer[name] for layer in self._layers() if name in layer), default)
 
     def delete(self, name: str) -> None:
+        """Remove a variable; one that does not exist is ignored."""
         with self._lock:
             for layer in self._layers():
                 layer.pop(name, None)
 
     def clear(self) -> None:
+        """Remove every variable."""
         with self._lock:
             for layer in self._layers():
                 layer.clear()
 
     def snapshot(self) -> Dict[str, Any]:
+        """A copy of every variable by name."""
         with self._lock:
             merged: Dict[str, Any] = {}
             for layer in reversed(self._layers()):

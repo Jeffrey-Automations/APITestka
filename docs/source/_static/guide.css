@@ -1,0 +1,15 @@
+/* The theme keeps every table cell on one line, which cuts off tables of sentences. */
+.wy-table-responsive table.docutils td,
+.wy-table-responsive table.docutils th {
+  white-space: normal;
+}
+
+.wy-table-responsive table.docutils {
+  width: 100%;
+}
+
+/* One line for each parameter of a long signature, without a gap between them. */
+.rst-content dl dt.sig dl,
+.rst-content dl dt.sig dl dd {
+  margin-bottom: 0;
+}

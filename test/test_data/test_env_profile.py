@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from je_api_testka.data.env_profile import load_env_profile
+from je_api_testka.data.env_profile import is_env_reference, load_env_profile, resolve_profile_value
 from je_api_testka.data.variable_store import VariableStore
 from je_api_testka.utils.exception.exceptions import APITesterException
 
@@ -45,3 +45,11 @@ def test_an_unset_environment_variable_sets_nothing(tmp_path, monkeypatch):
     with pytest.raises(APITesterException, match="APITESTKA_TEST_TOKEN"):
         load_env_profile(str(target), store=store)
     assert store.snapshot() == {}
+
+
+def test_only_the_exact_form_is_a_reference(monkeypatch):
+    assert is_env_reference({"$env": "NAME"})
+    assert not any(is_env_reference(value) for value in ("$env", {"$env": "NAME", "more": 1}, {}, None))
+    monkeypatch.setenv("APITESTKA_TEST_VALUE", "x")
+    assert resolve_profile_value("token", {"$env": "APITESTKA_TEST_VALUE"}) == "x"
+    assert resolve_profile_value("limit", 20) == 20

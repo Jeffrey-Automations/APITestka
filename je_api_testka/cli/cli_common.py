@@ -11,12 +11,12 @@ from typing import Any, List, Tuple
 from je_action_core import ExecutionReporter
 
 from je_api_testka.runner.suite import SuiteOptions, run_suite
-from je_api_testka.utils.executor.action_executor import execute_action, execute_files, executor
+from je_api_testka.utils.executor.action_executor import execute_action, execute_files, executor, teardown_actions
 from je_api_testka.utils.executor.action_step import REQUEST_COMMANDS
 from je_api_testka.utils.file_process.get_dir_file_list import get_dir_files_as_list
 from je_api_testka.utils.json.json_file.json_file import read_action_json
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
-from je_api_testka.utils.logging.redaction import describe_action, scrub
+from je_api_testka.utils.logging.redaction import describe_action, mask_secrets, scrub
 from je_api_testka.utils.test_record.test_record_class import RECORDED_ATTRIBUTE, test_record_instance
 
 EXIT_OK: int = 0
@@ -103,13 +103,28 @@ class FailureCount:
 
 
 def run_action_file(file: str, options: SuiteOptions | None = None) -> int:
-    """Run the actions ``options`` select from one action file and return how many that were."""
-    actions = executor.settings.rules.extract(read_action_json(file))
-    return run_suite(actions, options or SuiteOptions(), executor.execute_action, REQUEST_COMMANDS.__contains__)
+    """:func:`run_action_document` for a file."""
+    return run_action_document(read_action_json(file), options)
+
+
+def run_action_document(document: Any, options: SuiteOptions | None = None) -> int:
+    """
+    Run the actions ``options`` select from the content of an action file and return how many that were.
+
+    Its ``teardown`` actions run last, whatever happened, unless nothing was selected.
+    """
+    actions, teardown = executor.settings.rules.extract(document), teardown_actions(document)
+    count = None
+    try:
+        count = run_suite(actions, options or SuiteOptions(), executor.execute_action, REQUEST_COMMANDS.__contains__)
+    finally:
+        if teardown and count != 0:
+            executor.execute_action(teardown)
+    return count
 
 
 def _shown(error: str) -> str:
-    text = scrub(error)
+    text = mask_secrets(scrub(error))
     return text if len(text) <= _SHOWN_ERROR_LENGTH else f"{text[:_SHOWN_ERROR_LENGTH]}..."
 
 

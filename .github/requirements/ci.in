@@ -1,5 +1,5 @@
 # What the CI test job installs; ci.txt is generated from this file (the command is in ci.yml).
-# Runtime dependencies (pyproject.toml), the gui, mcp, websocket, grpc, ai, schema and otel extras, and the test tools.
+# Runtime dependencies (pyproject.toml), the gui, mcp, websocket, grpc, ai, schema, yaml and otel extras, and the test tools.
 anthropic>=2.3.0,<3
 defusedxml
 Flask
@@ -16,5 +16,6 @@ PySide6==6.12.1
 pytest
 pytest-asyncio
 pytest-timeout
+PyYAML>=6.0
 requests
 websockets>=17.4

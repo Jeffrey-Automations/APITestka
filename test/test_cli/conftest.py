@@ -5,5 +5,6 @@ collision that ``pytest_plugins = [...]`` would cause when the package's
 """
 from je_api_testka.pytest_plugin.plugin import (  # noqa: F401 - re-exported as fixtures
     apitestka_clean_record,
+    apitestka_mock_server,
     apitestka_record,
 )

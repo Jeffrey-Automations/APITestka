@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from je_api_testka.gui.history_panel import HistoryEntry, HistoryPanelModel
+from je_api_testka.gui.request_model import RequestAuth, RequestSpec
 
 
 def test_push_and_latest():
@@ -24,3 +25,10 @@ def test_clear_empties_buffer():
     model.clear()
     assert model.all() == []
     assert model.latest() is None
+
+
+def test_an_entry_keeps_the_whole_request_but_does_not_print_it():
+    spec = RequestSpec("get", "https://x.invalid", auth=RequestAuth("bearer", "", "hunter2"))
+    entry = HistoryEntry("get", "https://x.invalid", spec=spec)
+    assert entry.spec is spec
+    assert "hunter2" not in repr(entry)

@@ -1,116 +1,53 @@
-=========
-CLI Usage
-=========
-
-APITestka provides a full command-line interface for CI/CD integration.
-
-Commands
---------
-
-Execute a single JSON action file:
+============
+Command Line
+============
 
 .. code-block:: bash
 
-   python -m je_api_testka -e test_actions.json
-
-Execute all JSON files in a directory:
-
-.. code-block:: bash
-
-   python -m je_api_testka -d path/to/json_dir
-
-Execute a JSON string directly:
-
-.. code-block:: bash
-
-   python -m je_api_testka --execute_str '[["AT_test_api_method", {"http_method": "get", "test_url": "http://httpbin.org/get"}]]'
-
-Create a new project with templates:
-
-.. code-block:: bash
-
-   python -m je_api_testka -c MyProject
-
-CLI Flags
----------
+   apitestka --help
+   apitestka run --help
 
 .. list-table::
    :header-rows: 1
-   :widths: 30 70
+   :widths: 44 56
 
-   * - Flag
-     - Description
-   * - ``-e``, ``--execute_file``
-     - Execute a single JSON action file
-   * - ``-d``, ``--execute_dir``
-     - Execute all JSON files in a directory
-   * - ``--execute_str``
-     - Execute a JSON string directly
-   * - ``-c``, ``--create_project``
-     - Create a project directory with template files
+   * - Command
+     - What it does
+   * - ``apitestka run PATH``
+     - Run an action file, or every JSON file below a folder
+   * - ``apitestka validate PATH...``
+     - Find mistakes in action files without sending anything
+   * - ``apitestka import INPUT OUTPUT``
+     - Turn an OpenAPI document or a Postman collection into an action file, see :doc:`Importing <../importing/importing_doc>`
+   * - ``apitestka scaffold URL OUTPUT``
+     - Write a first action file for one URL; ``--method`` sets the method
+   * - ``apitestka create PATH``
+     - Write a :doc:`project folder <../project/project_doc>` with examples
+   * - ``apitestka mock``
+     - Serve a :doc:`mock server <../mock_server/mock_server_doc>`: ``--host``, ``--port``, ``--config``
+   * - ``apitestka summary NAME``
+     - Print the counts and the last failures of the report written with ``--report json:NAME``
+   * - ``apitestka openapi``
+     - Describe recorded requests as OpenAPI, see :doc:`OpenAPI and tests <../spec_loop/spec_loop_doc>`
+   * - ``apitestka spec check SPEC``
+     - Compare an OpenAPI document with the tests
+   * - ``apitestka generate-tests SPEC``
+     - Write actions for every operation of a document, see :doc:`AI backend <../ai/ai_doc>`
+   * - ``apitestka contract record``, ``verify``, ``compare``
+     - :doc:`Consumer contracts <../contract/contract_doc>`
+   * - ``apitestka trend record``, ``check``, ``report``
+     - Response times over several runs, see :doc:`Reports <../report/report_doc>`
+   * - ``apitestka load convert``, ``run``
+     - :doc:`Load tests <../integrations/integrations_doc>` with LoadDensity
+   * - ``apitestka repl``
+     - Type actions and see their results, one JSON action per line
+   * - ``apitestka mcp``
+     - The :doc:`MCP server <../mcp/mcp_doc>`
+   * - ``apitestka completion SHELL``
+     - A completion script for ``bash``, ``zsh``, ``fish`` or ``powershell``
 
-Exit Status
------------
-
-``python -m je_api_testka`` with ``-e``, ``-d`` or ``--execute_str``, and ``apitestka run``, exit with
-status 1 when an action raised or a request was recorded as failed, and print
-``N action(s) failed``. A failed action does not stop the list: the remaining actions run first.
-The other subcommands that run action files (``openapi --run``, ``contract``, ``spec check``,
-``trend``) keep their own exit statuses.
-
-Running Under TestPioneer
--------------------------
-
-TestPioneer starts a runner with ``TEST_PIONEER_ARTIFACT_DIR`` set to the directory that run's
-output belongs in. A report asked for under a relative name (HTML, JSON, XML, JUnit, Markdown,
-Allure, badge) is then written below that directory, and the folders it needs are created. An
-absolute name, and a name that would leave the directory, are used as given. Without the variable
-nothing changes.
-
-Subcommand CLI
---------------
-
-The ``apitestka`` command (installed with the package) groups the everyday tasks:
-
-.. list-table::
-   :header-rows: 1
-   :widths: 30 70
-
-   * - Subcommand
-     - Description
-   * - ``run PATH``
-     - Execute an action JSON file or every JSON file in a directory (options below)
-   * - ``create PATH``
-     - Scaffold a project directory
-   * - ``mock [--host] [--port] [--config]``
-     - Start the Flask mock server; ``--config`` adds WebSocket and gRPC endpoints (see Mock Server)
-   * - ``import INPUT OUTPUT [--format openapi|postman]``
-     - Convert an OpenAPI document or Postman collection into action JSON
-   * - ``repl``
-     - Interactive JSON-action REPL
-   * - ``summary``
-     - Print a terminal summary of the latest run
-   * - ``scaffold URL OUTPUT [--method]``
-     - Write a starter action JSON for one URL
-   * - ``completion SHELL``
-     - Print a completion script for bash, zsh, fish or PowerShell
-   * - ``mcp``
-     - Run the MCP server over stdio
-   * - ``openapi``
-     - Infer an OpenAPI document from recorded traffic (below)
-   * - ``contract record|verify|compare``
-     - Record, verify and compare Pact-style consumer contracts (see Contract Testing)
-   * - ``generate-tests SPEC [-o OUT] [--ai noop|anthropic] [--model] [--effort]``
-     - Write test actions for an OpenAPI document (see Pluggable AI Backend)
-   * - ``load convert|run``
-     - Convert or run APITestka requests as a LoadDensity load test (see Integrations)
-   * - ``trend record|check|report``
-     - Record per-endpoint latencies, check the latest run for anomalies (exit 1), write the HTML trend report
-   * - ``spec check SPEC``
-     - Check the committed OpenAPI document against the tests: drift, coverage, missing tests (see Test-as-Spec Loop)
-
-Options of ``run``
-------------------
+``apitestka run``
+-----------------
 
 .. code-block:: bash
 
@@ -118,75 +55,104 @@ Options of ``run``
 
 .. list-table::
    :header-rows: 1
-   :widths: 30 70
+   :widths: 26 74
 
    * - Option
-     - Description
+     - Meaning
    * - ``--env FILE``
-     - Load an environment profile first; repeatable, a later file wins
+     - Load an :doc:`environment profile <../data_layer/data_layer_doc>` first; repeatable, a later one wins
    * - ``--var NAME=VALUE``
      - Set one variable, over the profiles; repeatable
    * - ``--tag TAG``
-     - Run only actions with this tag, and what they ``depends_on``; repeatable
+     - Only actions with this :doc:`tag <../runner/runner_doc>`, and what they depend on; repeatable
    * - ``--include-untagged``
-     - With ``--tag``, also run the actions without tags
+     - With ``--tag``, also actions without tags
    * - ``--parallel N``
      - Send up to N independent requests at the same time
    * - ``--report FORMAT:PATH``
-     - Write a report after the run: ``html``, ``json``, ``xml``, ``junit``, ``markdown`` or ``allure``; repeatable
+     - Write a :doc:`report <../report/report_doc>`: ``html``, ``json``, ``xml``, ``junit``, ``markdown`` or ``allure``; repeatable
+   * - ``--show-secrets``
+     - Do not mask passwords, tokens and cookies in the reports
    * - ``--cassette FILE``
-     - Answer HTTP requests from this recording and record what it does not hold (see Connection Layer)
+     - Answer HTTP requests from this :doc:`recording <../connection/connection_doc>`, and record what it does not hold
    * - ``--cassette-mode MODE``
-     - ``auto`` (default), ``replay``: never use the network, ``record``: send everything again
+     - ``auto`` (default); ``replay`` never uses the network; ``record`` sends everything again
    * - ``--dns HOST=ADDRESS``
      - Connect to this address for the host; repeatable
    * - ``--allow-package NAME``
-     - Let ``AT_add_package_to_executor`` load this package; repeatable (see Package Gate)
+     - Let :doc:`AT_add_package_to_executor <../executor/executor_doc>` load this package; repeatable
 
-With ``--parallel``, a request waits for the actions it ``depends_on`` and for the request whose ``extract``
-sets a variable it uses. Any other command (loading a profile, starting a mock, writing a report) runs alone,
-in its place.
+Each failure is one line on stderr. The exit status is 0 when everything passed, 1 when something failed or a report could not
+be written, and 2 when there was nothing to run: no such path, a profile that cannot be loaded, or a tag that no action has.
 
-Each failure is printed to stderr. The exit status is 0 when everything passed, 1 when something failed or a
-report could not be written, and 2 when there was nothing to run: a missing path, a profile that cannot be
-loaded, or a tag no action has.
+Reports are written into folders that exist. The files of a folder and its subfolders run in the order of their paths, and variables
+carry over; to run files independently of each other, use :doc:`pytest <../pytest/pytest_doc>`.
 
-Inferring an OpenAPI document
------------------------------
-
-``apitestka openapi`` builds an OpenAPI 3.1 document from successful requests. Give it saved
-JSON success reports (the ``<name>_success.json`` file from ``generate_json_report``), action
-files to run first, or both; each option can be repeated.
-
-.. code-block:: bash
-
-   apitestka openapi --report run_success.json -o openapi.json
-   apitestka openapi --run tests/ --title "Shop API" --api-version 2.0
-
-Without ``-o`` the document is printed to stdout. The command exits with 2 when no source is
-given or a ``--run`` path does not exist, and with 1 (writing nothing) when no successful
-record was found.
-
-Action files in pytest
+``apitestka validate``
 ----------------------
 
-The package installs a pytest plugin that collects every file whose name ends in ``.apitestka.json`` as one test,
-next to the tests written in Python:
+.. code-block:: bash
+
+   apitestka validate tests/ --env envs/dev.json --var user=ann
+   apitestka validate tests/login.json --json      # for a tool
+   apitestka validate tests/ --strict              # fail on warnings too
+
+.. code-block:: text
+
+   tests/login.json: api_testka[2]: AT_test_api_method has no option 'result_check_dit', did you mean result_check_dict?
+   tests/login.json: api_testka[3]: the variable tokn is not set before this action, did you mean token?
+
+It checks command and option names, required options, HTTP methods, URLs, ``extract``, ``retry``, the operators in
+``result_check_dict``, ``id`` and ``depends_on``, and that something sets every variable before it is used. Files are checked in the
+order they run. ``--env`` and ``--var`` take what the run will get; only the names count, so the secrets of a profile need not be
+there, and ``--var token`` without a value is enough.
+
+What depends on Python code it cannot see, such as a command from a package, is a warning. The exit status is 0 without
+errors, 1 with errors, 2 when there was nothing to check.
+
+Completion in your editor
+~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. code-block:: bash
 
-   pytest tests/ --apitestka-env envs/dev.json
-   pytest tests/login.apitestka.json
+   apitestka validate --schema -o apitestka.schema.json
 
-.. code-block:: ini
+writes a JSON Schema of action files. In VS Code, add to the settings:
 
-   [pytest]
-   apitestka_env = envs/base.json
+.. code-block:: json
 
-* The test fails with one line per failed action or request, and also when the file holds no action or cannot be read.
-* Profiles from ``apitestka_env`` are loaded first (paths relative to the ini file), then those of
-  ``--apitestka-env``, which can be repeated.
-* The test record starts empty and is cleared afterwards, and variables go back to what they were, so files do not
-  depend on each other. Variables set in ``conftest.py`` are visible.
-* A mock server, cassette or DNS override that a file switches on stays on until something switches it off.
-* Reports come from pytest, for example with ``--junitxml``.
+   {"json.schemas": [{"fileMatch": ["*.apitestka.json"], "url": "./apitestka.schema.json"}]}
+
+From Python
+~~~~~~~~~~~
+
+.. code-block:: python
+
+   from je_api_testka.validation import check_document
+
+   for problem in check_document([["AT_test_api_method", {"http_method": "get"}]], variables=["base"]):
+       print(problem.level, problem.where, problem.message)
+
+It also knows the commands you added with ``add_command_to_executor``.
+
+``python -m je_api_testka``
+---------------------------
+
+The older form runs files without any of the options above:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 45 55
+
+   * - Option
+     - Meaning
+   * - ``-e FILE``, ``--execute_file FILE``
+     - Run one action file
+   * - ``-d FOLDER``, ``--execute_dir FOLDER``
+     - Run every JSON file below a folder
+   * - ``--execute_str JSON``
+     - Run actions given as text
+   * - ``-c PATH``, ``--create_project PATH``
+     - Write a project folder
+
+It exits with 1 and prints ``N action(s) failed`` when something failed.

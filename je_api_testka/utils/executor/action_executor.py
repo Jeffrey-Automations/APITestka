@@ -1,5 +1,5 @@
 from dataclasses import replace
-from typing import Any, List, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 from je_action_core import (
     ActionExecutor,
@@ -101,6 +101,7 @@ from je_api_testka.websocket_wrapper.websocket_method import test_api_method_web
 
 
 def _cassette_lookup(file_path: str, method: str, url: str, body: str = "") -> dict:
+    """The answer a cassette holds for a request, or an empty object."""
     cassette = Cassette(file_path)
     record = cassette.get(method, url, body)
     return record.__dict__ if record else {}
@@ -109,6 +110,7 @@ def _cassette_lookup(file_path: str, method: str, url: str, body: str = "") -> d
 def _cassette_record(file_path: str, method: str, url: str, request_body: str,
                      response_status: int, response_body: str,
                      response_headers: dict = None) -> None:
+    """Write one request and its answer to a cassette."""
     cassette = Cassette(file_path)
     cassette.put(CassetteRecord(
         method=method, url=url, request_body=request_body,
@@ -129,6 +131,8 @@ def _render_template(payload: Any, strict: bool = True) -> Any:
 
 # The action list key and the error texts; the dispatch itself is je_action_core's (workspace L-6).
 ACTION_LIST_KEY: str = "api_testka"
+#: The other list of an action document: what runs after the actions, whatever happened to them.
+TEARDOWN_KEY: str = "teardown"
 _SETTINGS = ExecutorSettings(
     rules=ActionListRules(ACTION_LIST_KEY, error=APITesterExecuteException, missing_message=executor_list_error,
                           not_list_message=executor_list_error, empty_message=executor_list_error),
@@ -136,6 +140,18 @@ _SETTINGS = ExecutorSettings(
     reporter=ActionLogReporter(),
     read_json=read_action_json,
 )
+
+
+def teardown_actions(document: Any) -> List[list]:
+    """
+    Return the ``teardown`` list of an action document, or an empty list when it has none.
+
+    :raises APITesterExecuteException: when it is not a list.
+    """
+    actions = document.get(TEARDOWN_KEY, []) if isinstance(document, Mapping) else []
+    if not isinstance(actions, list):
+        raise APITesterExecuteException(f"{TEARDOWN_KEY} must be a list of actions")
+    return actions
 
 
 def _registry() -> CommandRegistry:
@@ -279,6 +295,23 @@ class Executor(ActionExecutor):
             "AT_generate_allure_report": generate_allure_report,
         }
 
+    def execute_action(self, action_list: Any) -> Dict[str, Any]:
+        """
+        Run every action and return the records; the ``teardown`` actions of a document run last.
+
+        They run even when the actions before them failed or were interrupted.
+        """
+        teardown = teardown_actions(action_list)
+        if not teardown:
+            return super().execute_action(action_list)
+        actions = self.settings.rules.extract(action_list)
+        records: Dict[str, Any] = {}
+        try:
+            records.update(super().execute_action(actions))
+        finally:
+            records.update(super().execute_action(teardown))
+        return records
+
     def _step(self, action: Any) -> ActionStep:
         """The action's options and arguments, without the runner metadata (id, depends_on, tags)."""
         return read_step(strip_runner_metadata(action), self.registry.resolve(action[0]))
@@ -300,19 +333,16 @@ class Executor(ActionExecutor):
     @staticmethod
     def set_allow_arbitrary_packages(enabled: bool) -> None:
         """
-        允許或拒絕載入允許清單以外的套件（``AT_add_package_to_executor``）
-        Allow (True) or refuse (False) ``AT_add_package_to_executor`` and
-        ``AT_add_package_to_callback_executor`` for packages outside the allowlist. Python only,
-        never an action command, so an action file cannot open its own gate. Refused by default.
+        Allow (``True``) or refuse (``False``, the default) ``AT_add_package_to_executor`` and
+        ``AT_add_package_to_callback_executor`` for packages outside the allowlist.
+
+        Python only, never an action command, so an action file cannot open its own gate.
         """
         package_manager.set_allow_arbitrary_packages(enabled)
 
     @staticmethod
     def allow_packages(*packages: str) -> None:
-        """
-        把套件（連同子模組）加入 ``AT_add_package_to_executor`` 的允許清單
-        Add packages, and their submodules, to the allowlist of ``AT_add_package_to_executor``.
-        """
+        """Add packages, and their submodules, to the allowlist of ``AT_add_package_to_executor``."""
         package_manager.allow_packages(*packages)
 
 
@@ -324,11 +354,9 @@ package_manager.executor = executor
 
 def add_command_to_executor(command_dict: dict) -> None:
     """
-    新增自訂命令到 Executor
-    Add custom command to Executor
+    Add commands of your own to action files.
 
-    :param command_dict: 命令字典 (名稱: 函式)
-                         Command dictionary (name: function)
+    :param command_dict: function by command name; an existing command of that name is replaced.
     """
     apitestka_logger.info(f"action_executor.py add_command_to_executor commands: {sorted(command_dict)}")
     executor.add_command_to_executor(command_dict)
@@ -336,8 +364,11 @@ def add_command_to_executor(command_dict: dict) -> None:
 
 def execute_action(action_list: list) -> Any:
     """
-    對外提供的執行事件介面
-    Public interface to execute actions
+    Run a list of actions, or a dict with the keys ``api_testka`` and ``teardown``.
+
+    An action that fails does not stop the others.
+
+    :return: the result of every action, by its text.
     """
     apitestka_logger.info("action_executor.py execute_action")
     return executor.execute_action(action_list)
@@ -345,8 +376,10 @@ def execute_action(action_list: list) -> Any:
 
 def execute_files(execute_files_list: list) -> List[Any]:
     """
-    對外提供的執行檔案介面
-    Public interface to execute files
+    Run action files one after the other.
+
+    :param execute_files_list: paths of the files.
+    :return: the results of every file.
     """
     apitestka_logger.info(f"action_executor.py execute_files execute_files_list: {execute_files_list}")
     return executor.execute_files(execute_files_list)

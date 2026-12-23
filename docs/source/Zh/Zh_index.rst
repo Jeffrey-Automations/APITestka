@@ -1,86 +1,121 @@
-===========================
-APITestka 中文文件
-===========================
+========
+使用指南
+========
 
-輕量級、跨平台的 Python 自動化 API 測試框架。
-最初是 HTTP/HTTPS / SOAP-XML / JSON 請求執行器加上報告與 JSON 驅動的
-executor;現在已擴充為一整套工具:變數鏈式 request、OpenAPI / Postman /
-HAR / cURL 匯入器、record-replay proxy、安全檢測、平行 runner、給 Claude
-用的 MCP server,等等。
+APITestka 用 JSON 檔、Python 或視窗測試 API。下面的測試會登入，再使用取得的 token：
 
-功能特色
---------
+.. code-block:: json
+
+   {"api_testka": [
+     ["AT_test_api_method", {"http_method": "post", "test_url": "{{base}}/login",
+                             "json": {"user": "ann", "password": "{{password}}"},
+                             "extract": {"token": "json.token"}}],
+     ["AT_test_api_method", {"http_method": "get", "test_url": "{{base}}/orders",
+                             "headers": {"Authorization": "Bearer {{token}}"},
+                             "result_check_dict": {"status_code": 200, "json.orders": {"$length": 2}}}]
+   ]}
+
+.. code-block:: bash
+
+   apitestka run orders.json --env staging.json --report html:orders
+
+請從 :doc:`安裝 <doc/installation/installation_doc>` 與 :doc:`快速開始 <doc/quick_start/quick_start_doc>` 開始。\ :doc:`教學 <doc/getting_started/getting_started_doc>`\ 會在你自己的電腦上，用模擬伺服器建立一整套測試。
+
+.. rubric:: 功能
 
 .. list-table::
    :header-rows: 1
    :widths: 25 75
 
-   * - 類別
+   * - 領域
      - 內容
-   * - **後端**
-     - ``requests``\ (同步、session)、``httpx``\ (同步 + 非同步、HTTP/2)、
-       WebSocket、SSE、GraphQL、gRPC
-   * - **資料層**
-     - 變數儲存、``{{var}}`` 模板、CSV/JSON 資料驅動、環境設定檔、假資料
-   * - **斷言**
-     - 欄位斷言、JSON Schema、JSONPath、Snapshot、結構化 diff、OpenAPI
-       contract drift、回應時間 SLA
-   * - **連線**
-     - mTLS、Proxy、DNS override、VCR-style cassette 錄製/回放
-   * - **模擬伺服器**
-     - 靜態、動態、stateful、故障注入、OpenAPI 驅動、Jinja 模板、Webhook
-       接收、record-replay proxy、WebSocket 與 gRPC 端點
-   * - **Runner**
-     - 順序 & 平行執行、Tag 過濾、Dependency-aware 排序、Retry 策略
-   * - **報告**
-     - HTML / JSON / XML / JUnit / Allure / Markdown / shields.io badge /
-       SQLite 趨勢資料庫 / Run diff / 各端點延遲趨勢與異常偵測
-   * - **生態整合**
-     - Slack / Teams / Discord webhook、GitHub PR comment、cURL & HAR
-       匯入、OpenAPI / Postman 匯入、LoadDensity 負載測試橋接
-   * - **CLI / DX**
-     - 子命令式 CLI、REPL、終端摘要、Shell completion、Scaffold
-   * - **安全**
-     - Auth helper(Basic / Bearer / JWT / OAuth2 / AWS SigV4)、Header / CORS /
-       Rate limit / SSRF probe、pip-audit、Fuzz
-   * - **Spec 反推**
-     - 測試紀錄 → OpenAPI、JSON Schema 推斷、OpenAPI changelog、測試即規格迴路
-   * - **契約測試**
-     - 從測試執行產生 Pact v2 消費者契約、提供端驗證、與 OpenAPI 雙向比對
-   * - **AI**
-     - 可插拔後端,LLM 不可用時自動退回確定性 fallback;附 Anthropic 參考實作
-   * - **MCP**
-     - 一級支援 Claude Code,將框架曝露為 MCP 工具
-   * - **GUI**
-     - 可選 PySide6 GUI：每個功能一頁的側邊欄、附歷史與環境的請求建構器、淺色與深色主題、
-       英 / 繁中 / 简中 / 日、嵌入 Swagger UI
-   * - **跨平台**
-     - Windows、macOS、Linux,Python 3.11–3.14
+   * - 請求
+     - 使用 ``requests`` 或 ``httpx``\ （同步、非同步、HTTP/2）的 :doc:`HTTP <doc/http/http_doc>`，以及 :doc:`GraphQL、WebSocket、Server-Sent Events 與 gRPC <doc/protocols/protocols_doc>`
+   * - 動作檔
+     - :doc:`以 JSON 撰寫測試 <doc/executor/executor_doc>`，支援\ :doc:`變數與資料檔 <doc/data_layer/data_layer_doc>`、\ :doc:`檢查 <doc/assertion/assertion_doc>`、重試、清理步驟、\ :doc:`標籤與相依 <doc/runner/runner_doc>`，執行前就能先檢查
+   * - 執行方式
+     - :doc:`命令列 <doc/cli/cli_doc>`、\ :doc:`pytest <doc/pytest/pytest_doc>`、\ :doc:`視窗 <doc/gui/gui_doc>`、\ :doc:`CI <doc/ci/ci_doc>`，或讓 :doc:`Claude <doc/mcp/mcp_doc>` 透過 MCP 執行
+   * - 報告
+     - :doc:`HTML、JSON、XML、JUnit、Allure、Markdown 與徽章 <doc/report/report_doc>`，機密會遮罩，也能呈現多次執行的趨勢
+   * - 不依賴真實伺服器
+     - HTTP、WebSocket 與 gRPC 的\ :doc:`模擬伺服器 <doc/mock_server/mock_server_doc>`，以及真實回應的\ :doc:`錄製檔 <doc/connection/connection_doc>`
+   * - 規格
+     - :doc:`匯入 <doc/importing/importing_doc>` OpenAPI、Postman、HAR 與 cURL；\ :doc:`把測試與 OpenAPI 比對 <doc/spec_loop/spec_loop_doc>`；\ :doc:`消費者契約 <doc/contract/contract_doc>`
+   * - 安全
+     - :doc:`登入輔助函式，以及標頭、CORS、速率限制與 SSRF 檢查 <doc/security_advanced/security_advanced_doc>`
 
 .. toctree::
-   :maxdepth: 2
-   :caption: 使用者指南
+   :maxdepth: 1
+   :caption: 開始
 
    doc/installation/installation_doc
    doc/quick_start/quick_start_doc
    doc/getting_started/getting_started_doc
-   doc/protocols/protocols_doc
-   doc/data_layer/data_layer_doc
+
+.. toctree::
+   :maxdepth: 1
+   :caption: 撰寫測試
+
+   doc/executor/executor_doc
    doc/assertion/assertion_doc
+   doc/data_layer/data_layer_doc
+   doc/runner/runner_doc
+   doc/pytest/pytest_doc
+   doc/project/project_doc
+   doc/commands/commands_doc
+
+.. toctree::
+   :maxdepth: 1
+   :caption: 請求
+
+   doc/http/http_doc
+   doc/protocols/protocols_doc
+   doc/connection/connection_doc
+   doc/importing/importing_doc
+
+.. toctree::
+   :maxdepth: 1
+   :caption: 執行
+
+   doc/cli/cli_doc
+   doc/ci/ci_doc
+   doc/gui/gui_doc
+   doc/configuration/configuration_doc
+
+.. toctree::
+   :maxdepth: 1
+   :caption: 結果
+
+   doc/test_record/test_record_doc
+   doc/report/report_doc
+
+.. toctree::
+   :maxdepth: 1
+   :caption: 伺服器與規格
+
+   doc/mock_server/mock_server_doc
+   doc/spec_loop/spec_loop_doc
    doc/diff/diff_doc
    doc/contract/contract_doc
-   doc/spec_loop/spec_loop_doc
-   doc/connection/connection_doc
-   doc/runner/runner_doc
-   doc/report/report_doc
-   doc/mock_server/mock_server_doc
-   doc/callback/callback_doc
-   doc/executor/executor_doc
-   doc/cli/cli_doc
-   doc/integrations/integrations_doc
+
+.. toctree::
+   :maxdepth: 1
+   :caption: 安全
+
    doc/security_advanced/security_advanced_doc
    doc/socket_server/socket_server_doc
-   doc/project/project_doc
-   doc/test_record/test_record_doc
+
+.. toctree::
+   :maxdepth: 1
+   :caption: 擴充
+
+   doc/integrations/integrations_doc
+   doc/callback/callback_doc
    doc/mcp/mcp_doc
    doc/ai/ai_doc
+
+.. toctree::
+   :maxdepth: 1
+   :caption: 協助
+
+   doc/troubleshooting/troubleshooting_doc
