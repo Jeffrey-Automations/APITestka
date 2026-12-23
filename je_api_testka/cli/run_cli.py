@@ -20,6 +20,7 @@ from je_api_testka.utils.generate_report.html_report_generate import generate_ht
 from je_api_testka.utils.generate_report.json_report import generate_json_report
 from je_api_testka.utils.generate_report.junit_report import generate_junit_report
 from je_api_testka.utils.generate_report.markdown_report import generate_markdown_report
+from je_api_testka.utils.generate_report.report_records import set_report_masking
 from je_api_testka.utils.generate_report.xml_report import generate_xml_report
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
 
@@ -88,6 +89,8 @@ def _prepare(args: argparse.Namespace) -> None:
 
 def _apply_options(args: argparse.Namespace) -> None:
     executor.allow_packages(*args.allow_package)
+    if args.show_secrets:
+        set_report_masking(False)
     for profile in args.env:
         load_env_profile(profile)
     for name, value in args.var:
@@ -99,6 +102,8 @@ def _apply_options(args: argparse.Namespace) -> None:
 
 
 def _tidy_up(args: argparse.Namespace) -> None:
+    if args.show_secrets:
+        set_report_masking(True)
     if args.dns:
         clear_dns_override()
     if args.cassette:
@@ -168,6 +173,8 @@ def configure_run_parser(parser: argparse.ArgumentParser) -> None:
                         help="Send up to N independent requests at the same time")
     parser.add_argument("--report", action="append", default=[], type=_report, metavar="FORMAT:PATH",
                         help=f"Write a report after the run ({', '.join(REPORTS)}); repeatable")
+    parser.add_argument("--show-secrets", action="store_true",
+                        help="Do not mask passwords, tokens and cookies in the reports")
     parser.add_argument("--cassette", metavar="FILE",
                         help="Answer HTTP requests from this recording, and record what it does not hold")
     parser.add_argument("--cassette-mode", choices=CASSETTE_MODES, default=AUTO,

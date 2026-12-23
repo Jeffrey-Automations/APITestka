@@ -443,6 +443,10 @@ generate_badge("badge.json")                # shields.io endpoint
 record_current_run("trend.sqlite")          # 歷史趨勢
 ```
 
+**報告裡的憑證。** 每種報告都會遮罩以憑證命名的值(`password`、`access_token`、`X-Api-Key` 等),範圍包括標頭、
+URL,以及 JSON、表單、XML 與純文字內容;Cookie 的值一律遮罩。以其他名稱出現、或寫在 URL 路徑裡的機密仍會顯示。
+用 `apitestka run --show-secrets` 或 `set_report_masking(False)` 可以關閉遮罩。
+
 **回應時間趨勢與異常偵測。** `record_endpoint_latencies` 把每次執行各端點的延遲(次數、平均、p50、p95、
 最大值)存進趨勢資料庫。端點是 method 加上路徑樣板:有 OpenAPI 時用它的樣板,否則把路徑裡的識別碼一般化
 (`/items/42` → `/items/{id}`)。`detect_latency_anomalies` 拿最近一次執行的每個端點,和它先前幾次執行
@@ -536,6 +540,7 @@ apitestka run actions.json              # 也可給目錄
 apitestka run tests/ --env envs/dev.json --var user=ann           # 先載入設定檔的變數,再逐一覆寫
 apitestka run tests/ --tag smoke --parallel 8                     # 挑選 action,連同它們的相依項目
 apitestka run tests/ --report junit:junit.xml --report html:run   # html、json、xml、junit、markdown 或 allure
+apitestka run tests/ --report html:run --show-secrets             # 報告預設遮罩憑證,加這個選項才顯示
 apitestka run tests/ --allow-package my_helpers                   # 見核心概念的套件閘門
 apitestka create my_project
 apitestka mock --port 9000

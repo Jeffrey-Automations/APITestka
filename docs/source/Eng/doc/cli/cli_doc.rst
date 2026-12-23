@@ -140,6 +140,8 @@ Options of ``run``
      - ``auto`` (default), ``replay``: never use the network, ``record``: send everything again
    * - ``--dns HOST=ADDRESS``
      - Connect to this address for the host; repeatable
+   * - ``--show-secrets``
+     - Do not mask passwords, tokens and cookies in the reports.
    * - ``--allow-package NAME``
      - Let ``AT_add_package_to_executor`` load this package; repeatable (see Package Gate)
 

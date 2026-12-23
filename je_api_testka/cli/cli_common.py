@@ -16,7 +16,7 @@ from je_api_testka.utils.executor.action_step import REQUEST_COMMANDS
 from je_api_testka.utils.file_process.get_dir_file_list import get_dir_files_as_list
 from je_api_testka.utils.json.json_file.json_file import read_action_json
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
-from je_api_testka.utils.logging.redaction import describe_action, scrub
+from je_api_testka.utils.logging.redaction import describe_action, mask_secrets, scrub
 from je_api_testka.utils.test_record.test_record_class import RECORDED_ATTRIBUTE, test_record_instance
 
 EXIT_OK: int = 0
@@ -109,7 +109,7 @@ def run_action_file(file: str, options: SuiteOptions | None = None) -> int:
 
 
 def _shown(error: str) -> str:
-    text = scrub(error)
+    text = mask_secrets(scrub(error))
     return text if len(text) <= _SHOWN_ERROR_LENGTH else f"{text[:_SHOWN_ERROR_LENGTH]}..."
 
 

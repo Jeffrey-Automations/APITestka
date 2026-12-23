@@ -7,6 +7,22 @@ which automatically records all test results.
 
 Supported formats: **HTML**, **JSON**, **XML**.
 
+Credentials in Reports
+----------------------
+
+Every report masks what goes by a credential's name (``password``, ``access_token``, ``client_secret``,
+``X-Api-Key``, ``Authorization``...) in headers, URLs and JSON, form, XML or plain bodies, and all cookie values.
+The test record itself is not changed. A secret under another name, or in the path of a URL, cannot be told from
+data and stays visible, so look through a report before sharing it.
+
+.. code-block:: python
+
+   from je_api_testka import set_report_masking
+
+   set_report_masking(False)   # or: apitestka run tests/ --report html:run --show-secrets
+
+A report that cannot be written raises ``OSError``.
+
 HTML Report
 -----------
 

@@ -6,6 +6,21 @@
 
 支援格式：**HTML**、**JSON**、**XML**。
 
+報告裡的憑證
+------------
+
+每種報告都會遮罩以憑證命名的值（``password``、``access_token``、``client_secret``、``X-Api-Key``、
+``Authorization`` 等），範圍包括標頭、URL，以及 JSON、表單、XML 與純文字內容；Cookie 的值一律遮罩。測試紀錄本身
+不變。以其他名稱出現、或寫在 URL 路徑裡的機密無法和一般資料區分，仍會顯示，分享報告前請先看過。
+
+.. code-block:: python
+
+   from je_api_testka import set_report_masking
+
+   set_report_masking(False)   # 或:apitestka run tests/ --report html:run --show-secrets
+
+報告無法寫入時會拋出 ``OSError``。
+
 HTML 報告
 ---------
 

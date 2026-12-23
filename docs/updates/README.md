@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261223-10 | 2026-12-23 | Reports mask credentials and take every protocol | #feature #security #reports #fix | [2026-12](2026-12.md) |
 | U-20261223-08 | 2026-12-23 | First CI run of the action file branch: leaking DNS override, invalid relock workflow | #fix #ci #cli | [2026-12](2026-12.md) |
 | U-20261223-07 | 2026-12-23 | Action files as pytest tests, and MCP tools for spec and contract checks | #feature #pytest #mcp #docs | [2026-12](2026-12.md) |
 | U-20261223-06 | 2026-12-23 | gRPC client | #feature #grpc #protocols | [2026-12](2026-12.md) |
@@ -136,7 +137,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | File | Period | Entries |
 |---|---|---:|
-| [2026-12.md](2026-12.md) | 2026-12 | 8 |
+| [2026-12.md](2026-12.md) | 2026-12 | 9 |
 | [2026-11.md](2026-11.md) | 2026-11 | 2 |
 | [2026-10.md](2026-10.md) | 2026-10 | 40 |
 | [2026-09.md](2026-09.md) | 2026-09 | 23 |

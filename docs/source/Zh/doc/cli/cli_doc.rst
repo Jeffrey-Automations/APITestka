@@ -138,6 +138,8 @@ TestPioneer 啟動 runner 時會把 ``TEST_PIONEER_ARTIFACT_DIR`` 設為該次�
      - ``auto``（預設）、``replay``：完全不使用網路、``record``：全部重新送出
    * - ``--dns HOST=ADDRESS``
      - 該主機改連到這個位址；可重複
+   * - ``--show-secrets``
+     - 報告不遮罩密碼、token 與 cookie。
    * - ``--allow-package NAME``
      - 允許 ``AT_add_package_to_executor`` 載入這個套件；可重複（見套件閘門）
 

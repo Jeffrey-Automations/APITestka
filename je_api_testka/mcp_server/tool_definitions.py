@@ -30,6 +30,7 @@ from je_api_testka.utils.exception.exceptions import APITesterException
 from je_api_testka.utils.executor.action_executor import execute_action
 from je_api_testka.utils.executor.request_action import build_request_action
 from je_api_testka.utils.generate_report.markdown_report import render_markdown
+from je_api_testka.utils.generate_report.report_records import shown_in_report
 from je_api_testka.utils.test_record.test_record_class import test_record_instance
 
 
@@ -111,8 +112,8 @@ def _handle_clear_records(_arguments: Dict[str, Any]) -> dict:
 
 def _handle_get_records(_arguments: Dict[str, Any]) -> dict:
     return {
-        "successes": [_jsonable(record) for record in test_record_instance.test_record_list],
-        "failures": [_jsonable(record) for record in test_record_instance.error_record_list],
+        "successes": [_jsonable(shown_in_report(record)) for record in test_record_instance.test_record_list],
+        "failures": [_jsonable(shown_in_report(record)) for record in test_record_instance.error_record_list],
     }
 
 
@@ -275,7 +276,7 @@ APITESTKA_TOOLS: List[MCPToolSpec] = [
     ),
     MCPToolSpec(
         name="apitestka_get_records",
-        description="Return the current success and failure records.",
+        description="Return the current success and failure records, with credentials masked.",
         input_schema={"type": "object", "properties": {}},
         handler=_handle_get_records,
     ),

@@ -458,6 +458,11 @@ generate_badge("badge.json")                # shields.io endpoint
 record_current_run("trend.sqlite")          # historical trend
 ```
 
+**Credentials in reports.** Every report masks what goes by a credential's name (`password`, `access_token`,
+`X-Api-Key`...) in headers, URLs and JSON, form, XML or plain bodies, and all cookie values. A secret under
+another name, or in a URL path, stays visible. `apitestka run --show-secrets` or `set_report_masking(False)`
+turns the masking off.
+
 **Response-time trends and anomalies.** `record_endpoint_latencies` stores each run's per-endpoint
 latency (count, mean, p50, p95, max) in the trend database. An endpoint is the method plus the path
 template: the OpenAPI template when one is given, otherwise the path with identifiers generalized
@@ -554,6 +559,7 @@ apitestka run actions.json              # or directory
 apitestka run tests/ --env envs/dev.json --var user=ann           # variables from a profile, then one by one
 apitestka run tests/ --tag smoke --parallel 8                     # a selection, and what it depends on
 apitestka run tests/ --report junit:junit.xml --report html:run   # html, json, xml, junit, markdown or allure
+apitestka run tests/ --report html:run --show-secrets             # reports mask credentials unless told otherwise
 apitestka run tests/ --allow-package my_helpers                   # see Package gate under Core Concepts
 apitestka create my_project
 apitestka mock --port 9000

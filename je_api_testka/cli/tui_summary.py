@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import TextIO
 
+from je_api_testka.utils.generate_report.report_records import failure_records
 from je_api_testka.utils.test_record.test_record_class import test_record_instance
 
 GREEN: str = "\033[32m"
@@ -27,10 +28,7 @@ def render_terminal_summary() -> str:
     ]
     if failure:
         lines.append(f"{RED}Recent failures:{RESET}")
-        for entry in test_record_instance.error_record_list[-5:]:
-            meta = entry[0] if entry and isinstance(entry[0], dict) else {}
-            message = entry[1] if len(entry) > 1 else ""
-            lines.append(f"  - {meta.get('test_url', '?')}: {message}")
+        lines.extend(f"  - {request['test_url']}: {error}" for request, error in failure_records()[-5:])
     return "\n".join(lines)
 
 

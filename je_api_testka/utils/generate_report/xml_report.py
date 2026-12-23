@@ -8,6 +8,9 @@ from je_api_testka.utils.generate_report.report_path import report_path
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
 from je_api_testka.utils.xml.change_xml_structure.change_xml_structure import dict_to_elements_tree
 
+# 確保多執行緒寫檔安全 / Ensures thread-safe file writing
+_write_lock = Lock()
+
 
 def generate_xml() -> Tuple[str, str]:
     """
@@ -42,6 +45,7 @@ def generate_xml_report(xml_file_name: str = "default_name") -> None:
 
     :param xml_file_name: 儲存的檔案名稱 (不含副檔名)
                           File name to save (without extension)
+    :raises OSError: 無法寫入檔案 / when a file cannot be written
     """
     apitestka_logger.info(f"xml_report.py generate_xml_report xml_file_name: {xml_file_name}")
 
@@ -49,35 +53,8 @@ def generate_xml_report(xml_file_name: str = "default_name") -> None:
     # Get success and failure XML strings
     success_xml, failure_xml = generate_xml()
 
-    # 使用 minidom 美化 XML 格式
-    # Use minidom to pretty-print XML
-    success_xml = parseString(success_xml)
-    failure_xml = parseString(failure_xml)
-    success_xml = success_xml.toprettyxml()
-    failure_xml = failure_xml.toprettyxml()
-
-    lock = Lock()
-
-    # 儲存失敗紀錄 XML / Save failure XML
-    try:
-        lock.acquire()
-        with open(report_path(xml_file_name + "_failure.xml"), "w", encoding="utf-8") as file_to_write:
-            file_to_write.write(failure_xml)
-    except Exception as error:
-        apitestka_logger.error(
-            f"generate_xml_report, xml_file_name: {xml_file_name}, failed: {repr(error)}"
-        )
-    finally:
-        lock.release()
-
-    # 儲存成功紀錄 XML / Save success XML
-    try:
-        lock.acquire()
-        with open(report_path(xml_file_name + "_success.xml"), "w", encoding="utf-8") as file_to_write:
-            file_to_write.write(success_xml)
-    except Exception as error:
-        apitestka_logger.error(
-            f"generate_xml_report, xml_file_name: {xml_file_name}, failed: {repr(error)}"
-        )
-    finally:
-        lock.release()
+    for suffix, xml_text in (("_failure.xml", failure_xml), ("_success.xml", success_xml)):
+        # 使用 minidom 美化 XML 格式 / Use minidom to pretty-print XML
+        pretty = parseString(xml_text).toprettyxml()
+        with _write_lock, open(report_path(xml_file_name + suffix), "w", encoding="utf-8") as file_to_write:
+            file_to_write.write(pretty)
