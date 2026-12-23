@@ -76,3 +76,22 @@ def test_stylesheets():
     with pytest.raises(ValueError):
         build_stylesheet("sepia")
     assert resolve_theme("dark") == "dark"
+
+
+@pytest.mark.parametrize("backend, function", [("httpx", "test_api_method_httpx"),
+                                               ("httpx_async", "test_api_method_httpx_async")])
+def test_tls_and_redirect_switches_reach_the_httpx_backends(monkeypatch, backend, function):
+    from je_api_testka.gui import request_model
+    seen = {}
+
+    def _sync(**kwargs):
+        seen.update(kwargs)
+        return {"response_data": {}}
+
+    async def _async(**kwargs):
+        return _sync(**kwargs)
+
+    monkeypatch.setattr(request_model, function, _async if backend == "httpx_async" else _sync)
+    send_request(RequestSpec(method="get", url="https://api.invalid", backend=backend,
+                             verify=False, allow_redirects=True))
+    assert (seen["verify"], seen["follow_redirects"]) == (False, True)

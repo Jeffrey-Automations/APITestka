@@ -7,7 +7,6 @@ from je_action_core import (
     CommandRegistry,
     ExecutorSettings,
     LegacyActionParser,
-    LoggingReporter,
 )
 
 from je_api_testka import test_api_method_httpx
@@ -62,6 +61,7 @@ from je_api_testka.utils.exception.exception_tags import (
     executor_list_error,
 )
 from je_api_testka.utils.exception.exceptions import APIAddCommandException, APITesterExecuteException
+from je_api_testka.utils.executor.action_reporter import ActionLogReporter
 from je_api_testka.utils.generate_report.allure_report import generate_allure_report
 from je_api_testka.utils.generate_report.badge import generate_badge
 from je_api_testka.utils.generate_report.html_report_generate import generate_html, generate_html_report
@@ -120,7 +120,7 @@ _SETTINGS = ExecutorSettings(
     rules=ActionListRules(ACTION_LIST_KEY, error=APITesterExecuteException, missing_message=executor_list_error,
                           not_list_message=executor_list_error, empty_message=executor_list_error),
     parser=LegacyActionParser(error=APITesterExecuteException, message=executor_data_error),
-    reporter=LoggingReporter(apitestka_logger),
+    reporter=ActionLogReporter(),
     read_json=read_action_json,
     # Runner metadata (id, depends_on, tags) orders and filters actions; the command never sees it.
     prepare=strip_runner_metadata,
@@ -292,7 +292,7 @@ def add_command_to_executor(command_dict: dict) -> None:
     :param command_dict: 命令字典 (名稱: 函式)
                          Command dictionary (name: function)
     """
-    apitestka_logger.info(f"action_executor.py add_command_to_executor command_dict: {command_dict}")
+    apitestka_logger.info(f"action_executor.py add_command_to_executor commands: {sorted(command_dict)}")
     executor.add_command_to_executor(command_dict)
 
 
@@ -301,7 +301,7 @@ def execute_action(action_list: list) -> Any:
     對外提供的執行事件介面
     Public interface to execute actions
     """
-    apitestka_logger.info(f"action_executor.py execute_action action_list: {action_list}")
+    apitestka_logger.info("action_executor.py execute_action")
     return executor.execute_action(action_list)
 
 

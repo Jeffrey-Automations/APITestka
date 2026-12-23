@@ -22,6 +22,10 @@ every option.
    )
    merged = apply_to_requests_kwargs(options, {"timeout": 5})
 
+``cert``, ``proxies`` and ``verify`` mean the same on the ``requests`` and both ``httpx`` backends, also when
+they are given directly as keyword arguments of a request. For httpx the client certificate goes into the TLS
+context and each proxy becomes a transport of the client. ``proxies`` is one URL or a mapping from scheme to URL.
+
 DNS override
 ------------
 

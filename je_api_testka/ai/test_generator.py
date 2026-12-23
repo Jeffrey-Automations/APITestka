@@ -28,8 +28,8 @@ TEST_GENERATION_PROMPT: str = (
     f'each element is one action of the form ["{REQUEST_COMMAND}", {{...}}] whose object takes: '
     '"http_method" (lower-case verb), "test_url" (first server URL + path, with example values in place '
     'of path parameters), optional "params" (query parameters), "headers", "json" (request body) and '
-    '"result_check_dict" (e.g. {"status_code": 200}; APITestka only records 2xx and 3xx responses as '
-    "successes). Cover every operation with a realistic happy-path call that uses the documented examples "
+    '"result_check_dict" (e.g. {"status_code": 200}; a 4xx or 5xx response passes only when its status is '
+    "expected here). Cover every operation with a realistic happy-path call that uses the documented examples "
     "and required fields."
 )
 

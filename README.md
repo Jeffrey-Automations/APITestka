@@ -245,6 +245,28 @@ assert_sla(records, ResponseSLA(max_ms=2000, p95_ms=1500))
 assert_sla(sla={"max_ms": 2000})   # the run recorded so far; JSON: ["AT_assert_sla", {"sla": {...}}]
 ```
 
+**`result_check_dict`.** A key is a recorded field (`status_code`, `text`, `request_time_sec`…), a dotted path
+below one (`json.data.items[0].id`, `headers.Content-Type`, `cookies.session`) or a JSONPath over the JSON body
+(`$.items[*].id`, `schema` extra). A value is compared for equality, or is an object of operators that must all
+hold: `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$not_in`, `$contains`, `$not_contains`, `$regex`,
+`$length`, `$type`, `$exists` and `$schema` (JSON Schema, `schema` extra).
+
+```json
+["AT_test_api_method", {
+  "http_method": "get", "test_url": "https://api.example.invalid/items",
+  "result_check_dict": {
+    "status_code": {"$in": [200, 206]},
+    "json.items[0].id": {"$type": "integer", "$gt": 0},
+    "$.items[*].name": {"$length": {"$gte": 1}},
+    "headers.Content-Type": {"$regex": "^application/json"},
+    "request_time_sec": {"$lt": 2}
+  }
+}]
+```
+
+**Expected errors.** A 4xx or 5xx response is a failure unless `result_check_dict` expects its `status_code`;
+`{"status_code": 404, "json.error.code": "not_found"}` tests an error response like any other.
+
 ### Connection Layer
 
 ```python
@@ -261,6 +283,9 @@ with dns_override({"api.example.invalid": "127.0.0.1"}):
 
 cassette = Cassette("tape.json")  # offline replay-or-record
 ```
+
+`cert`, `proxies` (one URL or a scheme-to-URL mapping) and `verify` work the same on the `requests` and both
+`httpx` backends, from `ConnectionOptions` or as plain keyword arguments of a request.
 
 ### Mock Server
 
@@ -755,6 +780,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Every commit must ship with unit tests
 ---
 
 ## Security
+
+The log (`~/.je_api_testka/logs/APITestka.log`, or `APITESTKA_LOG_FILE`) names commands, methods, URLs and
+errors. Header values, bodies, cookies and variable values are never written to it, and passwords, tokens and
+API keys inside a URL are masked. Saved reports do contain what was sent and received.
 
 Report vulnerabilities privately. The policy, supported versions, and operator notes are in [SECURITY.md](SECURITY.md).
 

@@ -18,7 +18,8 @@ from je_api_testka.utils.test_record.test_record_class import test_record_instan
 
 
 MOCK_HOST = "127.0.0.1"
-MOCK_PORT = 8091
+# Another port lets several pytest processes run side by side.
+MOCK_PORT = int(os.environ.get("APITESTKA_TEST_MOCK_PORT", "8091"))
 # Local in-process mock for the test suite; HTTPS not applicable on a loopback test fixture.
 MOCK_BASE_URL = f"http://{MOCK_HOST}:{MOCK_PORT}"  # NOSONAR S5332
 
@@ -39,6 +40,11 @@ def _build_mock_app() -> Flask:
     all_methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
     for path in ("/get", "/post", "/put", "/patch", "/delete"):
         app.add_url_rule(path, path, _echo_response, methods=all_methods)
+
+    @app.route("/status/<int:code>", methods=all_methods)
+    def _status(code: int):
+        return jsonify({"error": {"code": code, "reasons": ["first", "second"]}}), code
+
     return app
 
 

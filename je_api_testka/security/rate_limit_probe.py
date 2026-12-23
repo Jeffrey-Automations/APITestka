@@ -13,6 +13,7 @@ from typing import Optional
 import httpx
 
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
+from je_api_testka.utils.logging.redaction import scrub
 
 DEFAULT_PROBE_BURST: int = 20
 DEFAULT_PROBE_TIMEOUT_SECONDS: float = 10.0
@@ -36,7 +37,7 @@ def probe_rate_limit(
     transport: object = None,
 ) -> RateLimitProbe:
     """Send up to ``burst`` requests sequentially; return as soon as a 429 is seen."""
-    apitestka_logger.info(f"rate_limit_probe probe_rate_limit url: {url} burst: {burst}")
+    apitestka_logger.info(f"rate_limit_probe probe_rate_limit url: {scrub(url)} burst: {burst}")
     if burst < 1:
         return RateLimitProbe(triggered=False, triggered_at_attempt=None, retry_after=None)
     client_kwargs = {"timeout": timeout}

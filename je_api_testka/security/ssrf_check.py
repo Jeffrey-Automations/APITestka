@@ -13,6 +13,7 @@ from typing import List, Optional
 import httpx
 
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
+from je_api_testka.utils.logging.redaction import scrub
 
 DEFAULT_SSRF_TIMEOUT_SECONDS: float = 5.0
 
@@ -50,7 +51,7 @@ def probe_ssrf(
     probes: Optional[List[str]] = None,
 ) -> List[SSRFFinding]:
     """Submit each probe URL into ``parameter`` and report responses below 400."""
-    apitestka_logger.info(f"ssrf_check probe_ssrf target: {target} parameter: {parameter}")
+    apitestka_logger.info(f"ssrf_check probe_ssrf target: {scrub(target)} parameter: {parameter}")
     findings: List[SSRFFinding] = []
     pool = list(probes or SSRF_PROBES)
     client_kwargs = {"timeout": timeout}

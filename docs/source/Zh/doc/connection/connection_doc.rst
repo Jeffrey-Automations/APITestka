@@ -21,6 +21,10 @@ ConnectionOptions
    )
    merged = apply_to_requests_kwargs(options, {"timeout": 5})
 
+``cert``、``proxies`` 與 ``verify`` 在 ``requests`` 和兩種 ``httpx`` 後端的意義相同,直接當成請求的關鍵字參數
+也可以。httpx 會把用戶端憑證放進 TLS context,並讓每個 proxy 成為 client 的 transport。``proxies`` 可以是單一
+URL,或 scheme 對應 URL 的 mapping。
+
 DNS override
 ------------
 

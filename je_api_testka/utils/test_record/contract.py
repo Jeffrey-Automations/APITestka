@@ -7,11 +7,12 @@ from collections.abc import Mapping
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
+from je_api_testka.utils.logging.redaction import REDACTED, SENSITIVE_HEADERS
+
 if TYPE_CHECKING:
     from je_action_core.request_context import RunContext
     from je_action_core.request_record import RequestRecord
 
-_SENSITIVE_HEADERS = frozenset(("authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key"))
 
 
 def get_optional_run_context() -> RunContext | None:
@@ -58,7 +59,7 @@ def _payload(record: Mapping[str, object]) -> dict[str, object]:
         fields["text"] = record["text"]
     headers = record.get("headers")
     if isinstance(headers, Mapping):
-        fields["headers"] = {str(key): "[REDACTED]" if str(key).lower() in _SENSITIVE_HEADERS else str(value)
+        fields["headers"] = {str(key): REDACTED if str(key).lower() in SENSITIVE_HEADERS else str(value)
                              for key, value in headers.items()}
     content = record.get("content")
     if isinstance(content, bytes):

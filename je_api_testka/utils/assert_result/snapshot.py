@@ -49,5 +49,5 @@ def assert_snapshot(
             f"snapshot mismatch for {name}. Re-run with update=True to refresh.\n"
             f"--- expected ---\n{expected}\n--- actual ---\n{serialized}"
         )
-        apitestka_logger.error(message)
+        apitestka_logger.error(f"snapshot mismatch: {name}")
         raise APIAssertException(message)

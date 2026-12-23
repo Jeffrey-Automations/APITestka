@@ -21,8 +21,8 @@ CLI, a TCP socket server, an MCP server, a pytest plugin and an optional PySide6
 | `je_api_testka/requests_wrapper/`, `httpx_wrapper/` | HTTP backends: `test_api_method_requests`, `test_api_method_httpx`, `test_api_method_httpx_async`, `delegate_async_httpx` |
 | `je_api_testka/websocket_wrapper/`, `sse_wrapper/`, `graphql_wrapper/` | Extra protocol backends that need optional dependencies |
 | `je_api_testka/utils/executor/action_executor.py` | `Executor` (je_action_core's `ActionExecutor` with APITestka's settings): `event_dict` (the `AT_*` command map), `execute_action`, `execute_files`, `add_command_to_executor` |
-| `je_api_testka/utils/test_record/` | `test_record_instance`: legacy success/error records guarded by an `RLock`; optional core `RunContext`, legacy adapter and context-local HTTP outcome capture |
-| `je_api_testka/utils/assert_result/` | `check_result`, JSON Schema and JSONPath checks, snapshots |
+| `je_api_testka/utils/test_record/` | `test_record_instance`: legacy success/error records guarded by an `RLock`; optional core `RunContext`, legacy adapter and context-local HTTP outcome capture; `response_outcome.py` judges and records a response the same way for every HTTP wrapper |
+| `je_api_testka/utils/assert_result/` | `check_result` with its paths (`response_path.py`) and `$` operators (`matchers.py`), JSON Schema and JSONPath checks, snapshots |
 | `je_api_testka/utils/generate_report/` | HTML, JSON, XML, JUnit, Allure and Markdown reports; badge, run diff, trend store; per-endpoint latency history and anomaly detection (`latency_trends.py`, same SQLite file) and the HTML trend report (`trend_report.py`) |
 | `je_api_testka/utils/callback/` | `callback_executor` (je_action_core's callback executor): run a trigger command, then a callback; a failure is logged and returns `None` |
 | `je_api_testka/utils/mock_server/` | `flask_mock_server_instance` with dynamic, template, proxy, webhook and OpenAPI routes, plus fault injection; `WebSocketMockServer` (`websocket_mock.py`) and `GrpcStubServer` (`grpc_stub.py`) run in background threads; `protocol_mocks.py` keeps one of each for JSON actions; `mock_config.py` reads `apitestka mock --config` |
@@ -186,7 +186,7 @@ MCP host → apitestka-mcp → build_server → dispatch_tool(name, args) → AP
   command registry, package manager and gate, callback executor, action-file reading and writing, file listing and
   the TCP action server. APITestka uses all of them, with these settings:
   - **executor**: document key `api_testka`, `executor_list_error` for every bad list, `LegacyActionParser` with
-    `executor_data_error`, plain record keys, `LoggingReporter(apitestka_logger)`, and `strip_runner_metadata` as
+    `executor_data_error`, plain record keys, `ActionLogReporter` (`utils/executor/action_reporter.py`), and `strip_runner_metadata` as
     the action rewrite;
   - **registry**: functions only;
   - **package manager**: `<package>_<member>` names, functions, builtins and classes, the gate on, all errors
@@ -210,6 +210,8 @@ MCP host → apitestka-mcp → build_server → dispatch_tool(name, args) → AP
   `utils/package_manager/package_manager_class.py` before importing: `executor.allow_packages(...)` and
   `executor.set_allow_arbitrary_packages(...)` are Python-only switches, never `AT_*` commands, so an action
   file cannot open its own gate. Unconfigured (`None`), any package loads with a `DeprecationWarning`.
+- Log lines carry no payload: option names, never values, and `utils/logging/redaction.py` masks credentials in URLs and
+  error texts. Use `describe_action`, `option_names` and `scrub` in new log statements.
 - Parse XML with `defusedxml`. Every `requests` call passes a `timeout=`. No `verify=False` without a
   justification comment. No `shell=True` (§ Security (Mandatory); § Static Analysis Compliance › Security).
 - Extend through `add_command_to_executor` or new `AT_` commands rather than reshaping the core map

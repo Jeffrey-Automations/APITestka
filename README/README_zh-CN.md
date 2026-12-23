@@ -225,6 +225,28 @@ assert_sla(records, ResponseSLA(max_ms=2000, p95_ms=1500))
 assert_sla(sla={"max_ms": 2000})   # 目前录下的运行;JSON:["AT_assert_sla", {"sla": {...}}]
 ```
 
+**`result_check_dict`。** key 可以是记录字段(`status_code`、`text`、`request_time_sec`…)、字段下的点分路径
+(`json.data.items[0].id`、`headers.Content-Type`、`cookies.session`),或对 JSON 内容的 JSONPath
+(`$.items[*].id`,需要 `schema` extra)。value 默认比较相等,也可以是一组必须全部成立的运算符:`$eq`、`$ne`、
+`$gt`、`$gte`、`$lt`、`$lte`、`$in`、`$not_in`、`$contains`、`$not_contains`、`$regex`、`$length`、`$type`、
+`$exists` 与 `$schema`(JSON Schema,需要 `schema` extra)。
+
+```json
+["AT_test_api_method", {
+  "http_method": "get", "test_url": "https://api.example.invalid/items",
+  "result_check_dict": {
+    "status_code": {"$in": [200, 206]},
+    "json.items[0].id": {"$type": "integer", "$gt": 0},
+    "$.items[*].name": {"$length": {"$gte": 1}},
+    "headers.Content-Type": {"$regex": "^application/json"},
+    "request_time_sec": {"$lt": 2}
+  }
+}]
+```
+
+**预期的错误响应。** 4xx 与 5xx 响应会算失败,除非 `result_check_dict` 指明预期这个 `status_code`;
+`{"status_code": 404, "json.error.code": "not_found"}` 可以像其他响应一样测试错误响应。
+
 ### 连接层
 
 ```python
@@ -241,6 +263,9 @@ with dns_override({"api.example.invalid": "127.0.0.1"}):
 
 cassette = Cassette("tape.json")  # 离线 replay-or-record
 ```
+
+`cert`、`proxies`(单个 URL,或 scheme 对应 URL)与 `verify` 在 `requests` 和两种 `httpx` 后端的用法相同,
+可以来自 `ConnectionOptions`,也可以直接作为请求的关键字参数。
 
 ### 模拟服务器
 
@@ -696,6 +721,9 @@ GUI widget 测试以 offscreen 模式运行(`QT_QPA_PLATFORM=offscreen`)。Linux
 ---
 
 ## 安全
+
+日志(`~/.je_api_testka/logs/APITestka.log`,或 `APITESTKA_LOG_FILE` 指定的文件)只记录命令、方法、URL 与错误。
+标头值、内容、cookie 与变量值都不会写入,URL 里的密码、token 与 API key 会被遮蔽。保存的报告则会包含发送与收到的内容。
 
 请私下报告漏洞。政策、支持版本与操作者注意事项见 [SECURITY.md](../SECURITY.md)。
 

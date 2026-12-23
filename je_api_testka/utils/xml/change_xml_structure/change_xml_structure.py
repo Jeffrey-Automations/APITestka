@@ -99,7 +99,7 @@ def dict_to_elements_tree(json_dict: dict) -> str:
     :param json_dict: JSON 字典 / JSON dictionary
     :return: XML 字串 / XML string
     """
-    apitestka_logger.info(f"change_xml_structure.py dict_to_elements_tree json_dict: {json_dict}")
+    apitestka_logger.info(f"change_xml_structure.py dict_to_elements_tree type: {type(json_dict).__name__}")
 
     if not isinstance(json_dict, dict) or len(json_dict) != 1:
         raise ValueError("json_dict must be a dict with exactly one root element")
