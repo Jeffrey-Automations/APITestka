@@ -1,105 +1,22 @@
 """Helpers shared by the ``apitestka`` subcommands."""
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import replace
+import argparse
 from pathlib import Path
-from threading import Lock
-from types import TracebackType
-from typing import Any, List, Tuple
+from typing import Tuple
 
-from je_action_core import ExecutionReporter
-
+from je_api_testka.data.env_profile import load_env_profile
+from je_api_testka.data.variable_store import variable_store
 from je_api_testka.runner.suite import SuiteOptions, run_suite
 from je_api_testka.utils.executor.action_executor import execute_action, execute_files, executor
 from je_api_testka.utils.executor.action_step import REQUEST_COMMANDS
 from je_api_testka.utils.file_process.get_dir_file_list import get_dir_files_as_list
 from je_api_testka.utils.json.json_file.json_file import read_action_json
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
-from je_api_testka.utils.logging.redaction import describe_action, scrub
-from je_api_testka.utils.test_record.test_record_class import RECORDED_ATTRIBUTE, test_record_instance
 
 EXIT_OK: int = 0
 EXIT_FAILED: int = 1
 EXIT_USAGE: int = 2
-_SHOWN_ERROR_LENGTH: int = 500
-
-
-class _CountingReporter(ExecutionReporter):
-    """The executor's reporter for one CLI run: passes every event on and counts the actions that raised."""
-
-    def __init__(self, delegate: ExecutionReporter) -> None:
-        self._delegate = delegate
-        self._lock = Lock()
-        self.raised: List[Tuple[Any, Exception]] = []
-
-    def on_start(self, action_list: Any) -> None:
-        self._delegate.on_start(action_list)
-
-    def on_event(self, action: Any) -> None:
-        self._delegate.on_event(action)
-
-    def on_success(self, action: Any) -> None:
-        self._delegate.on_success(action)
-
-    def on_failure(self, action: Any, error: Exception) -> None:
-        # AT_run_actions_parallel runs actions on several threads.
-        with self._lock:
-            self.raised.append((action, error))
-        self._delegate.on_failure(action, error)
-
-    def on_empty(self, action_list: Any) -> None:
-        self._delegate.on_empty(action_list)
-
-    def on_records(self, records: Mapping[str, Any]) -> None:
-        self._delegate.on_records(records)
-
-
-class FailureCount:
-    """
-    Counts what fails while its ``with`` block runs.
-
-    The executor records a failed action and goes on, and a request that fails is kept in the
-    test record without raising, so a run that failed returns like one that passed. ``failed``
-    adds the two up: the actions that raised, and the requests added to the failure record. A
-    failure that did both (it is marked, see ``RECORDED_ATTRIBUTE``) counts once.
-    """
-
-    def __init__(self) -> None:
-        self._settings = executor.settings
-        self._reporter = _CountingReporter(self._settings.reporter)
-        self._recorded_before = 0
-
-    def __enter__(self) -> FailureCount:
-        self._settings = executor.settings
-        self._reporter = _CountingReporter(self._settings.reporter)
-        self._recorded_before = len(test_record_instance.error_record_list)
-        executor.settings = replace(self._settings, reporter=self._reporter)
-        return self
-
-    def __exit__(self, kind: type[BaseException] | None, error: BaseException | None,
-                 trace: TracebackType | None) -> None:
-        executor.settings = self._settings
-
-    @property
-    def _recorded(self) -> List[list]:
-        return test_record_instance.error_record_list[self._recorded_before:]
-
-    @property
-    def failed(self) -> int:
-        """How many actions raised or requests were recorded as failed since the block was entered."""
-        both = sum(1 for _action, error in self._reporter.raised if getattr(error, RECORDED_ATTRIBUTE, False))
-        return len(self._reporter.raised) + max(len(self._recorded) - both, 0)
-
-    def descriptions(self) -> List[str]:
-        """One line per failure, with the credentials in URLs and error texts masked."""
-        marked = {repr(error) for _action, error in self._reporter.raised if getattr(error, RECORDED_ATTRIBUTE, False)}
-        lines = [f"{describe_action(action)}: {_shown(repr(error))}" for action, error in self._reporter.raised]
-        for request, error in self._recorded:
-            if error not in marked:
-                target = scrub(request.get("test_url") or request.get("url") or "")
-                lines.append(f"{str(request.get('http_method') or '').upper()} {target}: {_shown(error)}".strip())
-        return lines
 
 
 def run_action_file(file: str, options: SuiteOptions | None = None) -> int:
@@ -108,9 +25,28 @@ def run_action_file(file: str, options: SuiteOptions | None = None) -> int:
     return run_suite(actions, options or SuiteOptions(), executor.execute_action, REQUEST_COMMANDS.__contains__)
 
 
-def _shown(error: str) -> str:
-    text = scrub(error)
-    return text if len(text) <= _SHOWN_ERROR_LENGTH else f"{text[:_SHOWN_ERROR_LENGTH]}..."
+def name_and_value(text: str) -> Tuple[str, str]:
+    """Split ``NAME=VALUE``; the ``type`` of an option that takes one."""
+    name, separator, value = text.partition("=")
+    if not separator or not name.strip():
+        raise argparse.ArgumentTypeError(f"expected NAME=VALUE, got {text!r}")
+    return name.strip(), value
+
+
+def add_variable_options(parser: argparse.ArgumentParser) -> None:
+    """Add ``--env`` and ``--var``, which :func:`load_variables` reads."""
+    parser.add_argument("--env", action="append", default=[], metavar="FILE",
+                        help="Environment profile (JSON object of variables) to load first; repeatable")
+    parser.add_argument("--var", action="append", default=[], type=name_and_value, metavar="NAME=VALUE",
+                        help="Set one variable, over the profiles; repeatable")
+
+
+def load_variables(args: argparse.Namespace) -> None:
+    """Set the variables of the ``--env`` files, then those of ``--var``."""
+    for profile in args.env:
+        load_env_profile(profile)
+    for name, value in args.var:
+        variable_store.set(name, value)
 
 
 def run_action_path(target: Path) -> int:

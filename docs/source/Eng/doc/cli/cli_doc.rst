@@ -104,6 +104,8 @@ The ``apitestka`` command (installed with the package) groups the everyday tasks
      - Write test actions for an OpenAPI document (see Pluggable AI Backend)
    * - ``load convert|run``
      - Convert or run APITestka requests as a LoadDensity load test (see Integrations)
+   * - ``profile check|functional|load|synthetic SCRIPT``
+     - Run one script as a functional test, a load test or a monitor, or only check it (see Integrations)
    * - ``trend record|check|report``
      - Record per-endpoint latencies, check the latest run for anomalies (exit 1), write the HTML trend report
    * - ``spec check SPEC``

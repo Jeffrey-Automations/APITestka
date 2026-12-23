@@ -26,7 +26,8 @@ from je_api_testka.utils.json.json_file.json_file import read_action_json
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
 
 
-def _options(kind: type, values: Optional[Mapping[str, object]]):
+def build_options(kind: type, values: Optional[Mapping[str, object]]):
+    """Return ``kind`` made from the keys of a JSON object; an unknown key or a wrong type raises."""
     try:
         return kind(**dict(values or {}))
     except TypeError as error:
@@ -48,7 +49,7 @@ def write_load_test(output_path: str, action_file: Optional[str] = None,
                     report_paths: Optional[Sequence[str]] = None,
                     profile: Optional[Mapping[str, object]] = None) -> str:
     """Write LoadDensity action JSON for the requests to ``output_path`` and return the path."""
-    load_test = build_load_test(load_plan(action_file, report_paths).tasks, _options(LoadProfile, profile))
+    load_test = build_load_test(load_plan(action_file, report_paths).tasks, build_options(LoadProfile, profile))
     target = Path(output_path)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(load_test, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -63,8 +64,8 @@ def run_load_test_from(action_file: Optional[str] = None, report_paths: Optional
 
     :raises APIAssertException: with the problems when the run fails or breaks a threshold.
     """
-    load_test = build_load_test(load_plan(action_file, report_paths).tasks, _options(LoadProfile, profile))
-    result = run_load_test(load_test, _options(LoadThresholds, thresholds), python=python)
+    load_test = build_load_test(load_plan(action_file, report_paths).tasks, build_options(LoadProfile, profile))
+    result = run_load_test(load_test, build_options(LoadThresholds, thresholds), python=python)
     if not result.ok:
         raise APIAssertException("load test failed: " + "; ".join(result.problems))
     return result.to_dict()

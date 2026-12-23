@@ -8,7 +8,7 @@ from __future__ import annotations
 
 SUBCOMMANDS = (
     "run", "create", "mock", "import", "repl", "summary", "scaffold", "completion", "mcp", "openapi",
-    "contract", "generate-tests", "load", "trend", "spec",
+    "contract", "generate-tests", "load", "profile", "trend", "spec",
 )
 SUPPORTED_SHELLS = ("bash", "zsh", "fish", "powershell")
 

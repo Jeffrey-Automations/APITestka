@@ -35,8 +35,9 @@ CLI, a TCP socket server, an MCP server, a pytest plugin and an optional PySide6
 | `je_api_testka/diff/`, `spec/` | Response and contract diff, SLA checks; schema inference, records → OpenAPI (`records_to_openapi`; `openapi_export` reads saved JSON reports and writes the spec), OpenAPI changelog, path-template matching (`path_templates`), deterministic examples (`examples`) and the request actions built from them (`openapi_actions`, used by `apitestka import` and the AI fallback), test-as-spec loop (`spec_loop`: drift, coverage, missing tests, inferred document) |
 | `je_api_testka/contract/` | Pact v2 consumer contracts from records (`pact.py`), matching rules (`matching.py`), provider verification (`verifier.py`), bidirectional check against an OpenAPI document (`openapi_compat.py`, `openapi_schema.py`), file-level steps for the executor and CLI (`commands.py`) |
 | `je_api_testka/security/` | Auth header helpers, OAuth 2.0 token fetch (`oauth2`), CORS/SSRF/rate-limit probes, header scan, fuzzing, `pip-audit` wrapper |
-| `je_api_testka/runner/` | Parallel runner, tag filter, dependency ordering of actions, one run per data row (`data_driven.py`), selection and batching for `apitestka run` (`suite.py`) |
+| `je_api_testka/runner/` | Parallel runner, tag filter, dependency ordering of actions, one run per data row (`data_driven.py`), selection and batching for `apitestka run` (`suite.py`), what failed in a run (`failure_count.py`), a run that leaves no records or variables (`isolation.py`) |
 | `je_api_testka/integrations/` | cURL and HAR import, webhook notify, GitHub PR comment; LoadDensity bridge (`load_density.py` converts requests to LoadDensity tasks, `load_density_runner.py` runs them out of process and judges the summary, `load_density_commands.py` for the executor and CLI) |
+| `je_api_testka/profiles/` | One script as functional test, load test or monitor: `script.py` checks a file for one profile and lists every problem, `load_conversion.py` converts each step for LoadDensity or says why it cannot, `run.py` runs it |
 | `je_api_testka/ai/` | Pluggable text-completion backend (no-op by default) used by test generation, failure classification and fake payloads; `AnthropicAIBackend` (`ai` extra) is the reference implementation; selection by `set_ai_backend` / `select_ai_backend` / `AT_select_ai_backend` or `APITESTKA_AI_BACKEND` on first use |
 | `je_api_testka/cli/` | Subcommand CLI (`apitestka`): import, REPL, scaffold, completion, terminal summary |
 | `je_api_testka/mcp_server/` | MCP stdio server and its tool catalogue |
@@ -53,7 +54,7 @@ CLI, a TCP socket server, an MCP server, a pytest plugin and an optional PySide6
   `generate_{html,json,xml}_report`, `flask_mock_server_instance`, `start_apitestka_socket_server`,
   `callback_executor`, `create_project_dir`.
 - **Action format**: an action is `[name]`, `[name, {kwargs}]` or `[name, [args]]`. A file holds a
-  list of actions or `{"api_testka": [...]}`. The executor drops runner metadata (`id`, `depends_on`, `tags`) and
+  list of actions or `{"api_testka": [...]}`. The executor drops runner metadata (`id`, `depends_on`, `tags`, `profiles`) and
   the step options (`extract`, `retry`, `render_variables`) from the kwargs before the call, and fills `{{name}}` in the
   commands of `RENDERED_COMMANDS`; an undefined variable fails the action. Converters (OpenAPI/Postman/cURL/HAR import, AI test generation, scaffold,
   the `apitestka_test_api` MCP tool) build request actions with
@@ -63,7 +64,7 @@ CLI, a TCP socket server, an MCP server, a pytest plugin and an optional PySide6
   with `json.loads` twice. Errors print `repr(error)` to stderr and exit with code 1.
 - **Subcommand CLI**: `apitestka` (`je_api_testka.cli.cli_main:main`) with `run` (`cli/run_cli.py`), `create`, `mock`,
   `import`, `repl`, `summary`, `scaffold`, `completion`, `mcp`, `openapi`, `contract record|verify|compare`,
-  `generate-tests`, `load convert|run` (`cli/load_cli.py`), `trend record|check|report` (`cli/trend_cli.py`) and
+  `generate-tests`, `load convert|run` (`cli/load_cli.py`), `profile check|functional|load|synthetic` (`cli/profile_cli.py`), `trend record|check|report` (`cli/trend_cli.py`) and
   `spec check` (`cli/spec_cli.py`)
   (`cli/contract_cli.py`); shared helpers are in `cli/cli_common.py`. `cli/completion.py`
   `SUBCOMMANDS` lists the same names (a test compares them with the parser).
@@ -123,6 +124,15 @@ apitestka spec check / AT_check_spec_against_tests → run actions or read repor
   → records with paths mapped to committed templates → records_to_openapi   (inferred document)
 ```
 
+**One script, three profiles**
+
+```
+apitestka profile <name> FILE → prepare_run: options, steps of the profile, order; load: LoadConversion   (sends nothing; every problem at once)
+  functional → run_suite inside FailureCount → problems
+  load       → build_load_test → LoadDensity in its own process → summary against sla
+  synthetic  → WebRunner SyntheticMonitor, repeating the functional run inside isolated_run; a failure raises in the check
+```
+
 **Remote execution**
 
 ```
@@ -174,7 +184,7 @@ MCP host → apitestka-mcp → build_server → dispatch_tool(name, args) → AP
   (`test_pioneer/executor/run/utils.py`). `parallel_run` spawns
   `python -m je_api_testka --execute_file <script>` (`test_pioneer/executor/run/parallel_run.py`).
   It reads two things from that process: the exit status, which is 1 when an action raised or a request
-  was recorded as failed (`cli/cli_common.py`, `FailureCount`), and the `<name>_success.json` /
+  was recorded as failed (`runner/failure_count.py`, `FailureCount`), and the `<name>_success.json` /
   `<name>_failure.json` pair. It sets `TEST_PIONEER_ARTIFACT_DIR` for the runner, in a child process and
   in-process alike; `utils/generate_report/report_path.py` places a report with a relative name below it.
   Guarded by `test/test_cli/test_failure_exit_status.py` and `test/test_utils/test_report_path.py`.
@@ -186,10 +196,18 @@ MCP host → apitestka-mcp → build_server → dispatch_tool(name, args) → AP
   `user_detail_dict.user` (`fast_http_user` / `http_user`), `tasks: {"mode": "sequence"|"weighted", "tasks": [...]}`,
   `user_count`, `spawn_rate`, `test_time`; each task uses `method`, `request_url` (absolute: the HTTP users have
   no base host), `name`, `params`, `headers`, `cookies`, `json`, `data`, `timeout`, `allow_redirects`, `verify`
-  and `assertions: [{"type": "status_code", "value": N}]` (`integrations/load_density.py`). The run is judged
+  and `assertions: [{"type": "status_code", "value": N}]` (`integrations/load_density.py`). The load profile
+  (`profiles/load_conversion.py`) adds `engine: "asyncio"`, the assertion types `json_path` (`path`), `header`
+  (`name`), `contains` and `not_contains`, `extract: [{"var", "from", "scope": "session", "required": true, ...}]`
+  and the `${session.NAME}` placeholder; `required` and a working `timeout` on `fast_http_user` came after
+  LoadDensity 0.0.86. The run is judged
   from `<report_name>.json`: `totals.requests`, `totals.failure_rate`, `latency_overall.p95_ms`, because
   LoadDensity exits with 0 even when an action fails. `test/test_integrations/test_load_density.py` checks this
   side against a stand-in package that follows the contract; LoadDensity lists APITestka in its own §6.
+- **WebRunner (in-process, optional)**: `profiles/run.py` imports
+  `je_web_runner.utils.synthetic_monitoring.SyntheticMonitor` on first use of the synthetic profile: `alert_sink=`,
+  `register(name, check, failure_threshold=, recovery_threshold=)`, `tick_once()` and the results' `to_dict()` with
+  `status`. A check fails by raising. The test suite uses a stand-in; WebRunner lists APITestka in its own §6.
 - **ActionCore (this repo depends on it)**: `je_action_core` (Integration-Automation/ActionCore) holds the executor,
   command registry, package manager and gate, callback executor, action-file reading and writing, file listing and
   the TCP action server. APITestka uses all of them, with these settings:

@@ -270,6 +270,7 @@ apitestka run tests.json --env envs/dev.json --var user=ann --parallel 4 --repor
 | `retry` | 尝试次数,或 `max_attempts`、`initial_delay_seconds`、`backoff_factor`、`max_delay_seconds`、`jitter`。只计入最后一次的结果。 |
 | `render_variables` | `false` 会原样发送 placeholder;`true` 让你自己的命令也填入变量。 |
 | `id`、`depends_on`、`tags` | 排序与挑选。 |
+| `profiles` | 该 action 属于哪些运行方式,默认全部(见生态集成)。 |
 
 变量未定义时该 action 会失败:请求不会发送,报告里看得到这笔失败,运行以状态 1 结束。请求或 `extract` 失败时,
 原本要设置的变量会被移除,之后的 action 不会用到旧值。模拟服务器与模板命令的 placeholder 保持原样。
@@ -499,7 +500,7 @@ actions = convert_spec_file("openapi.json", spec_format="openapi")
 ```
 
 每个导入工具都返回 `["AT_test_api_method", {...}]` 形式的 action,`execute_action`
-可以直接执行。runner 的元数据(`id`、`depends_on`、`tags`)可以留在 kwargs 里,
+可以直接执行。runner 的元数据(`id`、`depends_on`、`tags`、`profiles`)可以留在 kwargs 里,
 executor 调用前会先去掉。
 
 **用 LoadDensity 做负载测试。** 同一批请求可以在
@@ -524,6 +525,56 @@ JSON action:`AT_write_load_test` 写出 LoadDensity 文件;`AT_run_load_test` �
 ["AT_run_load_test", {"action_file": "smoke.json", "profile": {"user_count": 20, "test_time": 30},
                       "thresholds": {"max_failure_rate": 0.01, "max_p95_ms": 500}}]
 ```
+
+**一份脚本,三种运行方式。** 带有 `execution_profiles` 的 action 文件可以当功能测试、负载测试或监控运行,
+请求与检查只写一次:
+
+```json
+{
+  "api_testka": [
+    ["AT_test_api_method", {"id": "login", "http_method": "post", "test_url": "{{base}}/login",
+                            "json": {"user": "ann"}, "result_check_dict": {"status_code": 201},
+                            "extract": {"token": "json.token"}}],
+    ["AT_test_api_method", {"http_method": "get", "test_url": "{{base}}/me",
+                            "headers": {"Authorization": "Bearer {{token}}"},
+                            "result_check_dict": {"status_code": 200, "json.name": "ann"}}],
+    ["AT_generate_html_report", {"html_file_name": "smoke", "profiles": ["functional"]}]
+  ],
+  "execution_profiles": {
+    "functional": {},
+    "load": {"engine": "asyncio", "user_count": 20, "spawn_rate": 5, "test_time": 30,
+             "sla": {"max_failure_rate": 0, "max_p95_ms": 200}},
+    "synthetic": {"interval_seconds": 60, "failure_threshold": 2, "recovery_threshold": 1}
+  }
+}
+```
+
+```bash
+apitestka profile check smoke.json --var base=http://localhost:8000       # 不发送任何请求
+apitestka profile functional smoke.json --var base=http://localhost:8000
+apitestka profile load smoke.json --env envs/dev.json --python /opt/ld/bin/python
+apitestka profile synthetic smoke.json --env envs/prod.json               # 持续运行到中断为止
+```
+
+- **functional** 运行一次。任何步骤或请求失败,整次运行就算失败。选项:`workers`。
+- **load** 转换步骤后在 LoadDensity 上运行,依 `sla` 判定(`max_failure_rate`、`max_p95_ms`、`min_requests`)。
+  其他选项与 `apitestka load run` 相同:`engine`(`locust` 或 `asyncio`)、`user`、`user_count`、`spawn_rate`、
+  `test_time`、`mode`。
+- **synthetic** 用 WebRunner 的监控器重复运行功能检查(`pip install je_web_runner`),不会对目标施加负载。
+  每次检查打印一行 JSON,状态改变时再多一行:连续失败 `failure_threshold` 次变为 red,连续通过
+  `recovery_threshold` 次变为 green。
+
+步骤默认属于每一种运行方式,也可以用 `profiles` 指定。发送任何请求之前会先检查脚本,并列出每个问题与所在步骤
+(退出码 2)。负载模式下,步骤的每个部分都必须在 LoadDensity 有对应功能,不会无声略过:
+
+- 检查:`status_code`、`json` 路径、`headers.<name>` 的固定值或 `$eq`,以及 `text` 的 `$contains` / `$not_contains`。
+- `extract` 可读取同样的位置,每个虚拟用户各有自己的值。这些值在负载模式下是文本,因此不能单独放在 `json`
+  内容或检查里,因为那些地方会区分类型。
+- `retry`、文件上传,以及请求、`AT_set_variable`、`AT_load_env_profile` 以外的命令都没有对应。
+- 使用 Locust 引擎时,步骤若有其他检查或 `extract`,还需要 `status_code` 检查。
+
+负载模式下的 `extract` 需要 0.0.86 之后的 LoadDensity 版本。Python 接口在 `je_api_testka.profiles`
+(`prepare_run`、`run_functional`、`run_load`、`monitor`)。
 
 **Socket 服务器。** `start_apitestka_socket_server()` 会执行任何能连上的人发来的 action。设置
 `APITESTKA_SOCKET_TOKEN`(或传入 `secret=`)后,每个请求的第一行都必须是 `AUTH <secret>`。连接没有加密,
@@ -550,6 +601,7 @@ apitestka openapi --run actions.json    # 先运行再打印反推的规格
 apitestka contract verify pacts/web-shop.json --base-url http://localhost:8000   # 见契约测试
 apitestka generate-tests openapi.json -o actions.json [--ai anthropic]         # 见可插拔 AI 后端
 apitestka load run --actions smoke.json --users 20 --time 30                    # 见生态集成
+apitestka profile synthetic smoke.json                                          # functional、load 或 synthetic
 apitestka trend check                                                           # 见报告与可观测性
 apitestka spec check openapi.json --run tests/ --min-coverage 0.8               # 见测试即规格回路
 ```

@@ -4,7 +4,7 @@ Runner
 
 Three orthogonal helpers for organising large action lists. They all expect
 the same action-list shape used by ``execute_action``. Runner-specific metadata
-(``id``, ``depends_on``, ``tags``) may stay in the kwargs: the executor strips it
+(``id``, ``depends_on``, ``tags``, ``profiles``) may stay in the kwargs: the executor strips it
 before invoking the underlying ``AT_`` function, so filtered or ordered lists run
 as they are.
 

@@ -3,7 +3,7 @@ Runner
 ======
 
 三個正交的工具,專門處理大型 action list。它們都吃 ``execute_action`` 同樣
-的 action 格式。runner 專用的 metadata(``id``、``depends_on``、``tags``)可以留在
+的 action 格式。runner 專用的 metadata(``id``、``depends_on``、``tags``、``profiles``)可以留在
 kwargs 裡:executor 在呼叫底層 ``AT_`` 函式前會自動拿掉,所以過濾或排序後的 list
 可以直接執行。
 

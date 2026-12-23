@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from je_api_testka.cli.cli_common import FailureCount
 from je_api_testka.cli.cli_main import main
+from je_api_testka.runner.failure_count import FailureCount
 from je_api_testka.utils.executor.action_executor import execute_action, executor
 from je_api_testka.utils.test_record.test_record_class import test_record_instance
 

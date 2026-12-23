@@ -115,6 +115,59 @@ URL、method、``params``、``headers``、``cookies``、``json``、``data``、``
    ["AT_run_load_test", {"action_file": "smoke.json", "profile": {"user_count": 20, "test_time": 30},
                          "thresholds": {"max_failure_rate": 0.01, "max_p95_ms": 500}}]
 
+一份腳本，三種執行方式
+----------------------
+
+帶有 ``execution_profiles`` 的 action 檔可以當功能測試、負載測試或監控執行，
+請求與檢查只寫一次:
+
+.. code-block:: json
+
+   {
+     "api_testka": [
+       ["AT_test_api_method", {"id": "login", "http_method": "post", "test_url": "{{base}}/login",
+                               "json": {"user": "ann"}, "result_check_dict": {"status_code": 201},
+                               "extract": {"token": "json.token"}}],
+       ["AT_test_api_method", {"http_method": "get", "test_url": "{{base}}/me",
+                               "headers": {"Authorization": "Bearer {{token}}"},
+                               "result_check_dict": {"status_code": 200, "json.name": "ann"}}],
+       ["AT_generate_html_report", {"html_file_name": "smoke", "profiles": ["functional"]}]
+     ],
+     "execution_profiles": {
+       "functional": {},
+       "load": {"engine": "asyncio", "user_count": 20, "spawn_rate": 5, "test_time": 30,
+                "sla": {"max_failure_rate": 0, "max_p95_ms": 200}},
+       "synthetic": {"interval_seconds": 60, "failure_threshold": 2, "recovery_threshold": 1}
+     }
+   }
+
+.. code-block:: bash
+
+   apitestka profile check smoke.json --var base=http://localhost:8000       # 不送出任何請求
+   apitestka profile functional smoke.json --var base=http://localhost:8000
+   apitestka profile load smoke.json --env envs/dev.json --python /opt/ld/bin/python
+   apitestka profile synthetic smoke.json --env envs/prod.json               # 持續執行到中斷為止
+
+- **functional** 執行一次。任何步驟或請求失敗，整次執行就算失敗。選項:``workers``。
+- **load** 轉換步驟後在 LoadDensity 上執行，依 ``sla`` 判定(``max_failure_rate``、``max_p95_ms``、``min_requests``)。
+  其他選項與 ``apitestka load run`` 相同:``engine``(``locust`` 或 ``asyncio``)、``user``、``user_count``、``spawn_rate``、
+  ``test_time``、``mode``。
+- **synthetic** 用 WebRunner 的監控器重複執行功能檢查(``pip install je_web_runner``)，不會對目標施加負載。
+  每次檢查印出一行 JSON，狀態改變時再多一行:連續失敗 ``failure_threshold`` 次轉為 red，連續通過
+  ``recovery_threshold`` 次轉為 green。
+
+步驟預設屬於每一種執行方式，也可以用 ``profiles`` 指定。送出任何請求之前會先檢查腳本，並列出每個問題與所在步驟
+(結束碼 2)。負載模式下，步驟的每個部分都必須在 LoadDensity 有對應功能，不會無聲略過:
+
+- 檢查:``status_code``、``json`` 路徑、``headers.<name>`` 的固定值或 ``$eq``，以及 ``text`` 的 ``$contains`` / ``$not_contains``。
+- ``extract`` 可讀取同樣的位置，每個虛擬使用者各有自己的值。這些值在負載模式下是文字，因此不能單獨放在 ``json``
+  內容或檢查裡，因為那些地方會區分型別。
+- ``retry``、檔案上傳，以及請求、``AT_set_variable``、``AT_load_env_profile`` 以外的指令都沒有對應。
+- 使用 Locust 引擎時，步驟若有其他檢查或 ``extract``，還需要 ``status_code`` 檢查。
+
+負載模式下的 ``extract`` 需要 0.0.86 之後的 LoadDensity 版本。Python 介面在 ``je_api_testka.profiles``
+(``prepare_run``、``run_functional``、``run_load``、``monitor``)。
+
 Executor 命令
 -------------
 

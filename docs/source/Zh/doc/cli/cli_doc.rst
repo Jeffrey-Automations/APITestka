@@ -102,6 +102,8 @@ TestPioneer 啟動 runner 時會把 ``TEST_PIONEER_ARTIFACT_DIR`` 設為該次�
      - 為 OpenAPI 文件產生測試 action（見可插拔 AI 後端一章）
    * - ``load convert|run``
      - 把 APITestka 的請求轉成或跑成 LoadDensity 負載測試（見生態整合一章）
+   * - ``profile check|functional|load|synthetic SCRIPT``
+     - 把一份腳本當功能測試、負載測試或監控執行，或只檢查腳本（見生態整合一章）
    * - ``trend record|check|report``
      - 記錄各端點延遲、檢查最近一次執行是否異常（異常時結束碼 1）、寫出 HTML 趨勢報告
    * - ``spec check SPEC``

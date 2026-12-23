@@ -4,7 +4,7 @@ import json
 import sys
 
 from je_api_testka import create_project_dir
-from je_api_testka.cli.cli_common import FailureCount
+from je_api_testka.runner.failure_count import FailureCount
 from je_api_testka.utils.exception.exception_tags import argparse_get_wrong_data
 from je_api_testka.utils.exception.exceptions import APITesterExecuteException
 from je_api_testka.utils.executor.action_executor import execute_action, execute_files

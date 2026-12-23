@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any, Mapping
+from typing import Any, List, Mapping
 
 from je_api_testka.utils.assert_result.schema_check import find_jsonpath
 
@@ -41,6 +41,11 @@ def _step(cursor: Any, name: str, index: str) -> Any:
     if isinstance(cursor, Mapping) and name in cursor:
         return cursor[name]
     return MISSING
+
+
+def path_segments(path: str) -> List[str]:
+    """Return the steps of ``a.b[0].c`` one by one: ``["a", "b", "0", "c"]``."""
+    return [name or index for name, index in _SEGMENT.findall(path)]
 
 
 def walk_path(value: Any, path: str) -> Any:

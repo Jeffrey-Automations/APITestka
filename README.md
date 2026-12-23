@@ -281,6 +281,7 @@ apitestka run tests.json --env envs/dev.json --var user=ann --parallel 4 --repor
 | `retry` | A number of attempts, or `max_attempts`, `initial_delay_seconds`, `backoff_factor`, `max_delay_seconds` and `jitter`. Only the last attempt is counted. |
 | `render_variables` | `false` sends placeholders as they are; `true` fills them for a command of your own. |
 | `id`, `depends_on`, `tags` | Order and selection. |
+| `profiles` | The execution profiles the action belongs to, all by default (see Integrations). |
 
 An undefined variable fails the action: nothing is sent, the failure is in the reports, and the run ends with status 1.
 When a request or its `extract` fails, the variables it was to set are removed, so no later action uses an old value.
@@ -515,7 +516,7 @@ actions = convert_spec_file("openapi.json", spec_format="openapi")
 ```
 
 Each importer returns `["AT_test_api_method", {...}]` actions that `execute_action` runs
-as they are. Runner metadata (`id`, `depends_on`, `tags`) may stay in the kwargs; the
+as they are. Runner metadata (`id`, `depends_on`, `tags`, `profiles`) may stay in the kwargs; the
 executor strips it before the call.
 
 **Load testing with LoadDensity.** The same requests can run as a load test on
@@ -543,6 +544,57 @@ action when a threshold is broken.
                       "thresholds": {"max_failure_rate": 0.01, "max_p95_ms": 500}}]
 ```
 
+**One script, three kinds of run.** An action file with `execution_profiles` runs as a functional test, as a
+load test or as a monitor. The requests and their checks are written once:
+
+```json
+{
+  "api_testka": [
+    ["AT_test_api_method", {"id": "login", "http_method": "post", "test_url": "{{base}}/login",
+                            "json": {"user": "ann"}, "result_check_dict": {"status_code": 201},
+                            "extract": {"token": "json.token"}}],
+    ["AT_test_api_method", {"http_method": "get", "test_url": "{{base}}/me",
+                            "headers": {"Authorization": "Bearer {{token}}"},
+                            "result_check_dict": {"status_code": 200, "json.name": "ann"}}],
+    ["AT_generate_html_report", {"html_file_name": "smoke", "profiles": ["functional"]}]
+  ],
+  "execution_profiles": {
+    "functional": {},
+    "load": {"engine": "asyncio", "user_count": 20, "spawn_rate": 5, "test_time": 30,
+             "sla": {"max_failure_rate": 0, "max_p95_ms": 200}},
+    "synthetic": {"interval_seconds": 60, "failure_threshold": 2, "recovery_threshold": 1}
+  }
+}
+```
+
+```bash
+apitestka profile check smoke.json --var base=http://localhost:8000       # sends nothing
+apitestka profile functional smoke.json --var base=http://localhost:8000
+apitestka profile load smoke.json --env envs/dev.json --python /opt/ld/bin/python
+apitestka profile synthetic smoke.json --env envs/prod.json               # until interrupted
+```
+
+- **functional** runs the steps once. Any failed step or request fails the run. Option: `workers`.
+- **load** converts the steps and runs them on LoadDensity, judged by `sla` (`max_failure_rate`, `max_p95_ms`,
+  `min_requests`). The other options are those of `apitestka load run`: `engine` (`locust` or `asyncio`), `user`,
+  `user_count`, `spawn_rate`, `test_time` and `mode`.
+- **synthetic** repeats the functional check with WebRunner's monitor (`pip install je_web_runner`); it never puts
+  load on the target. Each check prints a JSON line, and so does each change of state: red after
+  `failure_threshold` failures in a row, green after `recovery_threshold` passes.
+
+A step runs under every profile unless `profiles` names the ones it belongs to. Before anything is sent the
+script is checked, and every problem is listed with its step (exit status 2). Under load, each part of a step
+needs a LoadDensity counterpart; nothing is left out silently:
+
+- Checks: a literal or `$eq` on `status_code`, `json` paths and `headers.<name>`, and `$contains` / `$not_contains` on `text`.
+- `extract` reads the same places, and each virtual user has its own values. They are text under load, so one
+  cannot stand alone in a `json` body or in a check, where its type matters.
+- `retry`, uploads and commands other than requests, `AT_set_variable` and `AT_load_env_profile` have none.
+- On the Locust engine, a step with another check or an `extract` also needs a `status_code` check.
+
+`extract` under load needs a LoadDensity release later than 0.0.86. From Python: `je_api_testka.profiles`
+(`prepare_run`, `run_functional`, `run_load`, `monitor`).
+
 **Socket server.** `start_apitestka_socket_server()` runs the actions of anyone who can connect to it. Set
 `APITESTKA_SOCKET_TOKEN` (or pass `secret=`) and every request must start with the line `AUTH <secret>`. The
 connection is not encrypted, so keep the server on `localhost` or a trusted network.
@@ -568,6 +620,7 @@ apitestka openapi --run actions.json    # run first, print the inferred spec
 apitestka contract verify pacts/web-shop.json --base-url http://localhost:8000   # see Contract Testing
 apitestka generate-tests openapi.json -o actions.json [--ai anthropic]         # see Pluggable AI Backend
 apitestka load run --actions smoke.json --users 20 --time 30                    # see Integrations
+apitestka profile synthetic smoke.json                                          # functional, load or synthetic
 apitestka trend check                                                           # see Reports and Observability
 apitestka spec check openapi.json --run tests/ --min-coverage 0.8               # see Test-as-Spec Loop
 ```

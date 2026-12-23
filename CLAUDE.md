@@ -59,6 +59,7 @@ je_api_testka/
 ├── security/              # Auth helpers, header scan, fuzzing, pip-audit wrapper
 ├── runner/                # Parallel runner, tag filter, dependency ordering
 ├── integrations/          # cURL and HAR import, webhook notify, GitHub PR comment, LoadDensity bridge
+├── profiles/              # One script as functional test, load test or monitor (execution_profiles)
 ├── ai/                    # Pluggable text-completion backend (no-op by default; Anthropic reference backend)
 ├── cli/                   # Subcommand CLI (`apitestka`)
 ├── mcp_server/            # MCP stdio server (`apitestka-mcp`)
