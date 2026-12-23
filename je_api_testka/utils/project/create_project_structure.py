@@ -94,12 +94,10 @@ def create_template(parent_name: str, project_path: str = None) -> None:
 
 def create_project_dir(project_path: str = None, parent_name: str = "APITestka") -> None:
     """
-    建立專案資料夾結構並生成範本
-    Create project directory structure and generate templates
+    Create a project folder with example action files and scripts to run them.
 
-    :param project_path: 專案路徑，若為 None 則使用當前工作目錄 / Project path, default is current working directory
-    :param parent_name: 專案資料夾名稱 / Project folder name
-    :return: None
+    :param project_path: where to create it; the current folder when it is left out.
+    :param parent_name: name of the project folder.
     """
     apitestka_logger.info(
         "create_project_structure.py create_project_dir "

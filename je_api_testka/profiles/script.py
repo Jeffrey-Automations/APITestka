@@ -10,14 +10,15 @@ The file is an action file with one more key::
                   "sla": {"max_failure_rate": 0, "max_p95_ms": 200}},
          "synthetic": {"interval_seconds": 60, "failure_threshold": 2, "recovery_threshold": 1}}}
 
-A step runs under every profile unless its ``profiles`` option names the ones it belongs to.
+A step runs under every profile unless its ``profiles`` option names the ones it belongs to. That holds for the
+``teardown`` steps of the file as well, which a load test cannot run.
 :func:`prepare_run` checks a script for one profile and sends nothing; it raises
 :class:`APIProfileException` with everything that is wrong.
 """
 from __future__ import annotations
 
 import inspect
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Mapping, Optional, Union
 
 from je_api_testka.integrations.load_density import LoadProfile, build_load_test
@@ -27,7 +28,7 @@ from je_api_testka.profiles.load_conversion import LoadConversion
 from je_api_testka.runner.dependency_runner import action_dependencies, action_id, order_actions
 from je_api_testka.runner.metadata import PROFILES_KEY, action_kwargs, strip_runner_metadata
 from je_api_testka.utils.exception.exceptions import APIProfileException, APITesterException
-from je_api_testka.utils.executor.action_executor import executor
+from je_api_testka.utils.executor.action_executor import TEARDOWN_KEY, executor, teardown_actions
 from je_api_testka.utils.executor.action_step import read_step
 from je_api_testka.utils.json.json_file.json_file import read_action_json
 
@@ -84,6 +85,7 @@ class PreparedRun:
     actions: List[list]
     options: Options
     load_test: Optional[dict] = None
+    teardown: List[list] = field(default_factory=list)
 
 
 def _require_counts(**counts: Any) -> None:
@@ -118,9 +120,9 @@ def _check_arguments(command: Callable[..., Any], arguments: Any) -> None:
         raise APITesterException(str(error)) from error
 
 
-def _label(number: int, action: Any) -> str:
+def _label(kind: str, number: int, action: Any) -> str:
     name = action[0] if isinstance(action, list) and action else action
-    return f"step {number} ({(action_id(action) if isinstance(action, list) else '') or name})"
+    return f"{kind} {number} ({(action_id(action) if isinstance(action, list) else '') or name})"
 
 
 def _step_profiles(action: list) -> tuple:
@@ -158,11 +160,29 @@ class _Preparation:
             self.problems.append(f"{EXECUTION_PROFILES_KEY}.{self.profile}: {error}")
             return None
 
-    def select(self, actions: List[list]) -> List[list]:
-        """Return the steps of the profile in the order they run."""
+    def steps(self, document: Any) -> List[list]:
+        """Return the steps of the profile in the order they run; there must be one."""
+        chosen = self._select(executor.settings.rules.extract(document), "step")
+        if not chosen and not self.problems:
+            self.problems.append(f"no step belongs to the {self.profile} profile")
+        return chosen
+
+    def teardown(self, document: Any) -> List[list]:
+        """Return the teardown steps of the profile in the order they run."""
+        try:
+            chosen = self._select(teardown_actions(document), TEARDOWN_KEY)
+        except APITesterException as error:
+            self.problems.append(str(error))
+            return []
+        if self.profile == LOAD:
+            self.problems += [f"{self._labels[id(action)]}: a load test runs no {TEARDOWN_KEY}; "
+                              f"name the {PROFILES_KEY} of this step without {LOAD}" for action in chosen]
+        return chosen
+
+    def _select(self, actions: List[list], kind: str) -> List[list]:
         chosen, left_out = [], set()
         for number, action in enumerate(actions, start=1):
-            self._labels[id(action)] = _label(number, action)
+            self._labels[id(action)] = _label(kind, number, action)
             try:
                 self._check_command(action)
                 if self.profile in _step_profiles(action):
@@ -175,8 +195,6 @@ class _Preparation:
             for name in left_out.intersection(action_dependencies(action)):
                 self.problems.append(f"{self._labels[id(action)]}: depends on {name}, "
                                      f"which is not part of the {self.profile} profile")
-        if not chosen and not self.problems:
-            self.problems.append(f"no step belongs to the {self.profile} profile")
         return self._ordered(chosen)
 
     @staticmethod
@@ -219,11 +237,11 @@ def prepare_run(path: str, profile: str) -> PreparedRun:
     document = read_action_json(path)
     preparation = _Preparation(path, profile)
     options = preparation.options(document)
-    actions = preparation.select(executor.settings.rules.extract(document))
+    actions, teardown = preparation.steps(document), preparation.teardown(document)
     load_test = preparation.load_test(actions, options) if isinstance(options, LoadOptions) else None
     if options is None or preparation.problems:
         raise APIProfileException(preparation.problems)
-    return PreparedRun(path, profile, actions, options, load_test)
+    return PreparedRun(path, profile, actions, options, load_test, teardown)
 
 
 def declared_profiles(path: str) -> List[str]:

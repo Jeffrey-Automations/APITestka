@@ -1,97 +1,97 @@
 ==========
-資料層
+變數與資料
 ==========
 
-資料層提供串接 request、用外部資料驅動測試,以及切換環境而不必重寫
-action JSON 所需的全部工具。
+變數讓同一組測試能在多個環境執行、把回應的值帶到下一個請求，並對多列資料重複執行。
 
-VariableStore
--------------
+變數的來源
+----------
 
-Thread-safe 全域單例 ``variable_store``。
+.. list-table::
+   :header-rows: 1
+   :widths: 20 80
 
-.. code-block:: python
+   * - 來源
+     - 做法
+   * - 設定檔
+     - ``apitestka run tests/ --env envs/dev.json``、``["AT_load_env_profile", {"file_path": "envs/dev.json"}]``
+   * - 命令列
+     - ``apitestka run tests/ --var user=ann``
+   * - 回應
+     - 在動作上寫 ``"extract": {"token": "json.access_token"}``
+   * - 動作檔本身
+     - ``["AT_set_variable", ["user", "ann"]]``
+   * - 一列資料
+     - ``AT_for_each_row``，見下文
 
-   from je_api_testka import variable_store
-
-   variable_store.set("token", "abc")
-   variable_store.get("token")        # 'abc'
-   variable_store.snapshot()           # {'token': 'abc'}
-   variable_store.clear()
-
-模板渲染
---------
-
-``render_template`` 會遞迴走 dict / list / str,把 ``{{name}}`` placeholder
-替換成 store 內的值。
-
-.. code-block:: python
-
-   from je_api_testka import render_template, variable_store
-
-   variable_store.set("base", "https://api.invalid")
-   render_template({"url": "{{base}}/v1"})
-   # -> {'url': 'https://api.invalid/v1'}
-
-加 ``strict=True`` 可在 placeholder 找不到對應值時拋例外。action 檔裡的請求命令會自己填入 placeholder,
-缺少變數時一律失敗;``AT_render_template`` 預設也是如此,除非指定 ``"strict": false``\ (見執行器一章的
-「動作上的選項」)。
-
-串接 request
--------------
-
-``extract_and_store`` 用 dotted path 從 response 取值並存到 store。
-
-.. code-block:: python
-
-   from je_api_testka import extract_and_store, variable_store
-
-   response_payload = {"data": {"user": {"id": 7}}}
-   extract_and_store(response_payload, "data.user.id", "user_id")
-   variable_store.get("user_id")  # 7
-
-資料驅動測試
-------------
-
-.. code-block:: python
-
-   from je_api_testka import iter_csv_rows, iter_json_rows
-
-   for row in iter_csv_rows("data/users.csv"):
-       ...
-   for row in iter_json_rows("data/users.json"):
-       ...
-
-假資料 helper
--------------
-
-``fake_uuid``、``fake_email``、``fake_word`` 全 stdlib,夠應付邊界情境。
-要更豐富的假資料,自行裝 ``Faker``。
+使用時寫成 ``{{name}}``，見\ :doc:`動作檔 <../executor/executor_doc>`。``--var`` 優先於設定檔，後面的設定檔優先於前面的。來自 ``--var`` 與 CSV 檔的變數
+都是文字。
 
 環境設定檔
 ----------
 
-``load_env_profile`` 讀 JSON 檔並把每個 key/value 推進 store,讓同一份
-action 可以靠切 profile 對應 dev / staging / prod。
+設定檔是一個 JSON 物件：
+
+.. code-block:: json
+
+   {
+     "base": "https://staging.example.invalid",
+     "user": "ann",
+     "token": {"$env": "SHOP_TOKEN"}
+   }
+
+``{"$env": "SHOP_TOKEN"}`` 會從同名的環境變數讀取，所以檔案可以提交到版本庫而不含機密。該環境變數未設定時會是錯誤。設定檔請放在
+動作檔的資料夾之外：``apitestka run tests/`` 會執行其下的每個 JSON 檔。
+
+資料列
+------
+
+``AT_for_each_row`` 會對 ``.csv``、``.tsv`` 或 ``.json`` 檔的每一列，或寫在檔案裡的清單，各執行一次動作：
+
+.. code-block:: json
+
+   [
+     ["AT_for_each_row", {"data_file": "users.csv", "actions": [
+       ["AT_test_api_method", {"http_method": "get", "test_url": "{{base}}/users/{{id}}",
+                               "result_check_dict": {"json.name": "{{name}}"}}]
+     ]}],
+     ["AT_for_each_row", {"rows": [{"sku": "a"}, {"sku": "b"}], "actions": [
+       ["AT_test_api_method", {"http_method": "get", "test_url": "{{base}}/stock/{{sku}}"}]
+     ]}]
+   ]
+
+執行該列的動作時，各欄位就是變數，並會遮住同名的共用變數。某一列失敗不會中止下一列；完全沒有資料列則是錯誤。
+
+用 Python
+---------
 
 .. code-block:: python
 
-   from je_api_testka import load_env_profile
+   from je_api_testka.data import load_env_profile, render_template, variable_store
+   from je_api_testka.data.variable_store import extract_and_store
 
    load_env_profile("envs/dev.json")
+   variable_store.set("user_id", 7)
+   render_template({"path": "/users/{{user_id}}"})             # {'path': '/users/7'}
+   extract_and_store({"data": {"id": 7}}, "data.id", "item")   # 7, also stored as item
+   variable_store.snapshot()                                   # every variable as a dict
 
-值寫成 ``{"$env": "API_TOKEN"}`` 時會從該環境變數讀取,所以設定檔可以提交而不含密鑰。環境變數沒有設定時是錯誤;
-回傳的 profile 會遮蔽這些值。
+``render_template`` 會保留沒有對應變數的 placeholder；加上 ``strict=True`` 則會丟出例外。``AT_render_template`` 預設就是嚴格模式，除非
+給 ``"strict": false``。
 
-Executor 命令
--------------
+``iter_csv_rows`` 與 ``iter_json_rows`` 以 dict 回傳檔案的每一列，``je_api_testka.runner`` 的 ``run_for_each_row`` 則是 Python 版的
+``AT_for_each_row``。變數儲存區每個行程只有一份，可以在多個執行緒中安全使用。
 
-* ``AT_set_variable``
-* ``AT_get_variable``
-* ``AT_clear_variables``
-* ``AT_extract_and_store``
-* ``AT_render_template``
-* ``AT_fake_uuid``
-* ``AT_fake_email``
-* ``AT_fake_word``
-* ``AT_load_env_profile``
+假資料
+------
+
+``fake_uuid()``、``fake_word()`` 與 ``fake_email()`` 會產生不重複的值。在動作檔裡用 ``extract`` 保留：
+
+.. code-block:: json
+
+   [
+     ["AT_fake_email", {"extract": {"email": "result"}}],
+     ["AT_test_api_method", {"http_method": "post", "test_url": "{{base}}/users", "json": {"email": "{{email}}"}}]
+   ]
+
+``AT_generate_fake_payload`` 可以依整份 JSON Schema 產生值，見 :doc:`AI 後端 <../ai/ai_doc>`。

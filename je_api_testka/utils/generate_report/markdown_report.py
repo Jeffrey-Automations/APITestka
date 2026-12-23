@@ -9,35 +9,29 @@ from pathlib import Path
 from typing import List, Optional
 
 from je_api_testka.utils.generate_report.report_path import report_path
-from je_api_testka.utils.test_record.test_record_class import test_record_instance
+from je_api_testka.utils.generate_report.report_records import UNKNOWN, failure_records, success_records
 
 DEFAULT_MARKDOWN_FILENAME: str = "apitestka_report.md"
 
 
+def _cell(value: object) -> str:
+    """One table cell: a pipe or a line break in it would end the cell or the row."""
+    return UNKNOWN if value is None else " ".join(str(value).split()).replace("|", "\\|")
+
+
+def _row(*values: object) -> str:
+    return f"| {' | '.join(map(_cell, values))} |"
+
+
 def _format_success_row(record: dict) -> str:
-    return (
-        f"| {record.get('request_method', '?')} "
-        f"| {record.get('request_url', '?')} "
-        f"| {record.get('status_code', '?')} "
-        f"| {record.get('request_time_sec', '?')} |"
-    )
-
-
-def _format_failure_row(record: list) -> str:
-    meta = record[0] if record and isinstance(record[0], dict) else {}
-    message = record[1] if len(record) > 1 else ""
-    return (
-        f"| {meta.get('http_method', '?')} "
-        f"| {meta.get('test_url', '?')} "
-        f"| {message} |"
-    )
+    return _row(record["request_method"], record["request_url"], record.get("status_code"),
+                record.get("request_time_sec"))
 
 
 def render_markdown(title: str = "APITestka Report") -> str:
     """Render the global test record into a markdown string."""
     lines: List[str] = [f"# {title}", ""]
-    successes = list(test_record_instance.test_record_list)
-    failures = list(test_record_instance.error_record_list)
+    successes, failures = success_records(), failure_records()
 
     lines.append(f"**Successes:** {len(successes)}  ")
     lines.append(f"**Failures:** {len(failures)}")
@@ -53,7 +47,7 @@ def render_markdown(title: str = "APITestka Report") -> str:
         lines.append("## Failed requests")
         lines.append("| Method | URL | Error |")
         lines.append("|---|---|---|")
-        lines.extend(_format_failure_row(record) for record in failures)
+        lines.extend(_row(meta["http_method"], meta["test_url"], message) for meta, message in failures)
         lines.append("")
     return "\n".join(lines)
 

@@ -2,8 +2,8 @@
 VCR-style cassette: record HTTP request/response pairs to a JSON file and
 replay them on subsequent runs to keep tests offline-deterministic.
 
-The cassette stores a list of ``CassetteRecord`` keyed by (method, url, body)
-so duplicate requests are de-duplicated.
+The cassette stores a list of ``CassetteRecord``. Records with the same method, URL and body are the
+answers to one request in the order they came, for example the states a polled job went through.
 """
 from __future__ import annotations
 
@@ -63,34 +63,67 @@ def _record_key(method: str, url: str, body: str) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
+def _same_answer(one: CassetteRecord, other: CassetteRecord) -> bool:
+    return (one.response_status, one.response_body) == (other.response_status, other.response_body)
+
+
 class Cassette:
-    """JSON-backed key/value store for request/response pairs; safe to share between threads."""
+    """
+    JSON-backed store of the responses to each request; safe to share between threads.
+
+    A replay repeats the last response, so equal ones at the end of a sequence are not written.
+    """
 
     def __init__(self, file_path: str) -> None:
         self._lock = RLock()
         self.path = Path(file_path)
-        self._entries: Dict[str, CassetteRecord] = {}
+        self._entries: Dict[str, List[CassetteRecord]] = {}
+        self._unwritten: Dict[str, List[CassetteRecord]] = {}
         if self.path.exists():
             for raw in json.loads(self.path.read_text(encoding="utf-8")):
                 record = CassetteRecord(**raw)
-                self._entries[_record_key(record.method, record.url, record.request_body)] = record
+                key = _record_key(record.method, record.url, record.request_body)
+                self._entries.setdefault(key, []).append(record)
+
+    def responses(self, method: str, url: str, body: str = "") -> List[CassetteRecord]:
+        """Return the responses to one request, in the order they were recorded."""
+        with self._lock:
+            return list(self._entries.get(_record_key(method, url, body), ()))
 
     def get(self, method: str, url: str, body: str = "") -> Optional[CassetteRecord]:
-        with self._lock:
-            return self._entries.get(_record_key(method, url, body))
+        """Return the last response to one request, or ``None``."""
+        recorded = self.responses(method, url, body)
+        return recorded[-1] if recorded else None
 
     def put(self, record: CassetteRecord) -> None:
+        """Store ``record`` as the only response to its request."""
         with self._lock:
-            self._entries[_record_key(record.method, record.url, record.request_body)] = record
+            key = _record_key(record.method, record.url, record.request_body)
+            self._entries[key] = [record]
+            self._unwritten.pop(key, None)
+            self._flush()
+
+    def append(self, record: CassetteRecord) -> None:
+        """Store ``record`` as the next response to its request."""
+        with self._lock:
+            key = _record_key(record.method, record.url, record.request_body)
+            recorded = self._entries.setdefault(key, [])
+            repeats = self._unwritten.setdefault(key, [])
+            if recorded and _same_answer(recorded[-1], record):
+                repeats.append(record)
+                return
+            recorded += [*repeats, record]
+            repeats.clear()
             self._flush()
 
     def items(self) -> List[CassetteRecord]:
+        """Return every stored response."""
         with self._lock:
-            return list(self._entries.values())
+            return [record for recorded in self._entries.values() for record in recorded]
 
     def _flush(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        payload = [_as_json(record) for record in self._entries.values()]
+        payload = [_as_json(record) for record in self.items()]
         self.path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
 
 

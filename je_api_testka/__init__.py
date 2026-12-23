@@ -22,6 +22,7 @@ from je_api_testka.utils.executor.action_executor import (
 from je_api_testka.utils.file_process.get_dir_file_list import get_dir_files_as_list
 from je_api_testka.utils.generate_report.html_report_generate import generate_html, generate_html_report
 from je_api_testka.utils.generate_report.json_report import generate_json, generate_json_report
+from je_api_testka.utils.generate_report.report_records import set_report_masking
 from je_api_testka.utils.generate_report.xml_report import generate_xml, generate_xml_report
 from je_api_testka.utils.json.json_file.json_file import read_action_json, write_action_json
 from je_api_testka.utils.json.json_format.json_process import reformat_json
@@ -48,7 +49,7 @@ __all__ = ["test_api_method_requests", "test_api_method_httpx", "test_api_method
            "write_action_json", "reformat_json", "generate_json", "generate_json_report",
            "start_apitestka_socket_server",
            "test_record_instance", "dict_to_elements_tree", "elements_tree_to_dict",
-           "XMLParser", "reformat_xml_file", "generate_xml", "generate_xml_report",
+           "XMLParser", "reformat_xml_file", "generate_xml", "generate_xml_report", "set_report_masking",
            "callback_executor", "create_project_dir", "flask_mock_server_instance",
            "request", "redirect",
            "test_api_method_websocket", "test_api_method_websocket_async",

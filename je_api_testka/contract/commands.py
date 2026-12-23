@@ -12,8 +12,6 @@ not hold, so a failing step shows up as a failed action.
 """
 from __future__ import annotations
 
-import json
-from pathlib import Path
 from typing import Optional, Sequence
 
 from je_api_testka.contract.openapi_compat import assert_pact_compatible
@@ -21,6 +19,7 @@ from je_api_testka.contract.pact import BODY_RULE_TYPE, pact_from_records, read_
 from je_api_testka.contract.verifier import DEFAULT_VERIFY_TIMEOUT_SECONDS, ProviderTarget, assert_pact_verified
 from je_api_testka.spec.openapi_export import collect_records
 from je_api_testka.utils.exception.exceptions import APIContractException
+from je_api_testka.utils.file_process.document_file import read_document
 
 
 def write_contract(output_path: str, consumer: str, provider: str, report_paths: Optional[Sequence[str]] = None,
@@ -46,16 +45,16 @@ def verify_contract(contract_path: str, base_url: str, provider_states_url: Opti
 
 def read_openapi(openapi_path: str) -> dict:
     """
-    Read an OpenAPI JSON document.
+    Read an OpenAPI document, JSON or YAML (``yaml`` extra).
 
-    :raises APIContractException: when the file is missing, not JSON or not a JSON object.
+    :raises APIContractException: when the file is missing, not valid or not an object.
     """
     try:
-        spec = json.loads(Path(openapi_path).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
-        raise APIContractException(f"{openapi_path}: cannot read OpenAPI document: {error!r}") from error
+        spec = read_document(openapi_path)
+    except (OSError, ValueError) as error:
+        raise APIContractException(f"{openapi_path}: cannot read OpenAPI document: {error}") from error
     if not isinstance(spec, dict):
-        raise APIContractException(f"{openapi_path}: an OpenAPI document is a JSON object")
+        raise APIContractException(f"{openapi_path}: an OpenAPI document is an object")
     return spec
 
 

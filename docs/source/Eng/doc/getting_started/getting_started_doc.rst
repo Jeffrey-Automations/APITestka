@@ -1,62 +1,148 @@
-===============
-Getting Started
-===============
+========
+Tutorial
+========
 
-Create a Project
-----------------
+This tutorial tests a small shop: log in, create an item, read it, delete it. The shop is a mock on your machine, so
+nothing here needs a network.
 
-In APITestka, you can create a project which will automatically generate sample files.
-These sample files include a Python executor file and a ``keyword.json`` file.
+1. Something to test
+--------------------
 
-.. code-block:: python
+Save this as ``mock.json`` and leave the server running in its own terminal.
 
-   from je_api_testka import create_project_dir
+.. code-block:: json
 
-   # Create in current working directory
-   create_project_dir()
-
-   # Create at a specific path
-   create_project_dir("project_path")
-
-   # Create with a custom project name
-   create_project_dir("project_path", "My First Project")
-
-Or using CLI:
+   {
+     "http": {"routes": [
+       {"rule": "/login", "methods": ["POST"], "body": {"access_token": "demo-token"}},
+       {"rule": "/items", "methods": ["POST"], "status": 201, "body": {"id": 7, "name": "{{request.json.name}}"}},
+       {"rule": "/items/7", "body": {"id": 7, "name": "pen", "price": 1.5}},
+       {"rule": "/items/7", "methods": ["DELETE"], "status": 204}
+     ]}
+   }
 
 .. code-block:: bash
 
-   python -m je_api_testka --create_project project_path
+   apitestka mock --config mock.json
 
-Run the Executor
-----------------
+2. The environment
+------------------
 
-Enter the project folder, navigate to the ``executor`` folder, and run one of the executors.
-The ``keyword.json`` files in the ``keyword`` folder define the actions to be executed.
+What differs between machines belongs in a profile, not in the tests. Save this as ``dev.json``:
 
-Using Pure Python
------------------
+.. code-block:: json
 
-.. note::
+   {
+     "base": "http://127.0.0.1:8090",
+     "user": "ann",
+     "password": {"$env": "SHOP_PASSWORD"}
+   }
 
-   Only the following HTTP methods are supported:
-   ``get``, ``post``, ``put``, ``patch``, ``delete``, ``head``, ``options``
+``{"$env": "SHOP_PASSWORD"}`` reads the value from an environment variable, so the file can be committed.
 
-.. code-block:: python
+3. The tests
+------------
 
-   from je_api_testka import execute_action
+Save this as ``shop.json``:
 
-   test_api_list = [
+.. code-block:: json
+
+   {
+     "api_testka": [
        ["AT_test_api_method", {
-           "http_method": "post",
-           "test_url": "http://httpbin.org/post",
-           "params": {"task": "new task"},
-           "result_check_dict": {"status_code": 200}
+         "http_method": "post", "test_url": "{{base}}/login",
+         "json": {"user": "{{user}}", "password": "{{password}}"},
+         "extract": {"token": "json.access_token"}
        }],
        ["AT_test_api_method", {
-           "http_method": "get",
-           "test_url": "http://httpbin.org/post",
-           "result_check_dict": {"status_code": 405}
+         "http_method": "post", "test_url": "{{base}}/items",
+         "headers": {"Authorization": "Bearer {{token}}"},
+         "json": {"name": "pen"},
+         "result_check_dict": {"status_code": 201, "json.name": "pen"},
+         "extract": {"item": "json.id"}
+       }],
+       ["AT_test_api_method", {
+         "http_method": "get", "test_url": "{{base}}/items/{{item}}",
+         "headers": {"Authorization": "Bearer {{token}}"},
+         "result_check_dict": {"status_code": 200, "json.price": {"$gt": 0}, "request_time_sec": {"$lt": 2}}
        }]
-   ]
+     ],
+     "teardown": [
+       ["AT_test_api_method", {
+         "http_method": "delete", "test_url": "{{base}}/items/{{item}}",
+         "headers": {"Authorization": "Bearer {{token}}"}
+       }]
+     ]
+   }
 
-   execute_action(test_api_list)
+* ``{{base}}`` is filled from the profile, ``{{token}}`` and ``{{item}}`` from the answers before.
+* ``extract`` keeps a part of an answer for the actions after it.
+* ``result_check_dict`` says what must hold. Without it, any status below 400 passes.
+* ``teardown`` runs last, also when something before it failed.
+
+4. Check, then run
+------------------
+
+.. code-block:: bash
+
+   export SHOP_PASSWORD=secret                     # PowerShell: $env:SHOP_PASSWORD = "secret"
+   apitestka validate shop.json --env dev.json
+   apitestka run shop.json --env dev.json --report html:shop
+
+Leave ``--env dev.json`` out of the first command to see what ``validate`` is for:
+
+.. code-block:: text
+
+   shop.json: api_testka[0]: the variable base is not set before this action
+
+Open ``shop.html``. The password and the token are masked in it.
+
+5. See it fail
+--------------
+
+Change ``{"$gt": 0}`` to ``{"$gt": 2}`` and run again:
+
+.. code-block:: text
+
+   apitestka run: FAILED GET http://127.0.0.1:8090/items/7: APIAssertException('json.price: should match $gt 2 but value was 1.5')
+
+The item is deleted all the same, because that is in ``teardown``.
+
+6. More than one case
+---------------------
+
+``AT_for_each_row`` runs actions once per row of a file. With ``names.csv``:
+
+.. code-block:: text
+
+   name
+   pen
+   ink
+
+.. code-block:: json
+
+   ["AT_for_each_row", {"data_file": "names.csv", "actions": [
+     ["AT_test_api_method", {
+       "http_method": "post", "test_url": "{{base}}/items", "json": {"name": "{{name}}"},
+       "result_check_dict": {"status_code": 201, "json.name": "{{name}}"}
+     }]
+   ]}]
+
+7. In your pipeline
+-------------------
+
+.. code-block:: bash
+
+   apitestka run shop.json --env ci.json --report junit:junit.xml
+
+The exit status is 1 when anything failed, and most CI systems show a JUnit file. See :doc:`Continuous integration <../ci/ci_doc>`.
+
+A folder for a project
+----------------------
+
+.. code-block:: bash
+
+   apitestka create my_project
+
+writes a ``keyword`` folder with example action files and an ``executor`` folder with Python scripts that run them. See
+:doc:`Project folder <../project/project_doc>`.

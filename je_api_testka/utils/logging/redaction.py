@@ -6,11 +6,15 @@ log line names what ran (method, URL, option names, error) and never carries hea
 values, bodies, cookies or variable values. :func:`describe_action` and
 :func:`option_names` say which options were given without their values;
 :func:`scrub` masks the credentials a URL or an error text can still contain.
+
+A report does show headers and bodies. :func:`mask_secrets` masks the values that go by
+a credential's name in them (``password``, ``access_token``, ``X-Api-Key``) and keeps the rest.
 """
 from __future__ import annotations
 
+import json
 import re
-from typing import Iterable, List, Mapping
+from typing import Any, Iterable, List, Mapping
 
 REDACTED: str = "[REDACTED]"
 
@@ -20,10 +24,26 @@ SENSITIVE_HEADERS = frozenset(("authorization", "proxy-authorization", "cookie",
 #: The only action arguments whose value is logged; every other one is logged by name.
 _SHOWN_ARGUMENTS = ("http_method", "method", "test_url", "url", "target", "file_path")
 
-_SENSITIVE_NAME = r"[\w.\-]*(?:token|secret|passw(?:or)?d|api[_\-]?key|signature|credential|access[_\-]?key)[\w.\-]*"
+_SENSITIVE_WORD = (r"(?:token|secret|passw(?:or)?d|passphrase|pwd|api[_\-]?key|signature|credential|"
+                   r"access[_\-]?key|private[_\-]?key|session[_\-]?id)")
+# Starts at the word itself and is bounded, so a long run of letters (base64 in a body) is read once.
+_SENSITIVE_NAME = rf"{_SENSITIVE_WORD}[\w.\-]{{0,64}}"
 _QUERY_VALUE = re.compile(rf"(?i)({_SENSITIVE_NAME}=)[^&\s'\"<>)]+")
 _USER_INFO = re.compile(r"(://[^/\s:@'\"]*:)[^/\s@'\"]+(@)")
 _AUTH_SCHEME = re.compile(r"(?i)\b(bearer|basic)\s+[\w\-.~+/=]+")
+# In a body "basic" is also a word of prose, so only what is long enough for a token counts.
+_LONG_AUTH_SCHEME = re.compile(r"(?i)\b(bearer|basic)\s+[\w\-.~+/=]{20,}")
+_NAMED = re.compile(_SENSITIVE_WORD, re.IGNORECASE)
+_COUNTS_TOKENS = re.compile(r"(?i)token")
+# "password": "x" in JSON, in JSON inside a JSON string (\"password\": \"x\") and in a Python repr.
+_QUOTED_VALUE = re.compile(
+    rf"(?i)((?:{_SENSITIVE_NAME}|authorization|cookie)(\\*[\"'])\s*:\s*\2)(?:(?!\2)(?:\\.|[^\\]))+")
+# <wsse:Password Type="...">x</wsse:Password>
+_ELEMENT_VALUE = re.compile(
+    rf"(?i)(<[\w.\-:]{{0,64}}{_SENSITIVE_NAME}(?:\s[^<>]{{0,512}})?>)(?:<!\[CDATA\[[^\]]*\]\]>|[^<]+)")
+# What a failed check says about a field: "json.access_token: value should be a but value was b".
+_CHECKED_VALUE = re.compile(
+    rf"(?is)({_SENSITIVE_WORD}[\[\]\w.'\"\-]{{0,128}}: (?:value should be|should match|does not match the schema:)).*")
 
 
 def scrub(value: object) -> str:
@@ -31,6 +51,65 @@ def scrub(value: object) -> str:
     text = _USER_INFO.sub(rf"\1{REDACTED}\2", str(value))
     text = _QUERY_VALUE.sub(rf"\1{REDACTED}", text)
     return _AUTH_SCHEME.sub(rf"\1 {REDACTED}", text)
+
+
+def _is_sensitive(name: object) -> bool:
+    text = str(name)
+    return text.lower() in SENSITIVE_HEADERS or _NAMED.search(text) is not None
+
+
+def _hidden(name: str, value: Any) -> Any:
+    """``value`` of a sensitive ``name``: every text in it masked, and numbers unless they count tokens."""
+    if isinstance(value, Mapping):
+        return {key: _hidden(name, item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_hidden(name, item) for item in value]
+    if value is None or isinstance(value, bool) or value in ("", b""):
+        return value
+    if isinstance(value, (int, float)) and _COUNTS_TOKENS.search(name):
+        return value
+    return REDACTED
+
+
+def _mask_text(text: str) -> str:
+    """JSON text is masked as the value it holds and keeps its spelling when nothing in it is secret."""
+    if text.lstrip()[:1] in ("{", "["):
+        try:
+            value = json.loads(text)
+            masked = mask_secrets(value)
+        except ValueError:
+            pass
+        except RecursionError:
+            return REDACTED
+        else:
+            return text if masked == value else json.dumps(masked, ensure_ascii=False)
+    for pattern, replacement in ((_USER_INFO, rf"\1{REDACTED}\2"), (_CHECKED_VALUE, rf"\1 {REDACTED}"),
+                                 (_QUOTED_VALUE, rf"\1{REDACTED}"), (_ELEMENT_VALUE, rf"\1{REDACTED}"),
+                                 (_QUERY_VALUE, rf"\1{REDACTED}"), (_LONG_AUTH_SCHEME, rf"\1 {REDACTED}")):
+        text = pattern.sub(replacement, text)
+    return text
+
+
+def mask_secrets(value: Any) -> Any:
+    """
+    Return a copy of ``value`` with everything that goes by a credential's name masked.
+
+    Works on mappings, lists, JSON, form, XML and plain text, and on ``bytes`` that are UTF-8. A secret under
+    any other name, or in the path of a URL, cannot be told from data and stays.
+    """
+    if isinstance(value, str):
+        return _mask_text(value)
+    if isinstance(value, (bytes, bytearray)):
+        try:
+            return _mask_text(bytes(value).decode("utf-8")).encode("utf-8")
+        except UnicodeDecodeError:
+            return value
+    if isinstance(value, Mapping):
+        return {key: _hidden(str(key), item) if _is_sensitive(key) else mask_secrets(item)
+                for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [mask_secrets(item) for item in value]
+    return value
 
 
 def describe_error(error: BaseException) -> str:

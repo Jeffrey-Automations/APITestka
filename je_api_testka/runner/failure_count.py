@@ -10,14 +10,14 @@ from typing import Any, List, Tuple
 from je_action_core import ExecutionReporter
 
 from je_api_testka.utils.executor.action_executor import executor
-from je_api_testka.utils.logging.redaction import describe_action, scrub
+from je_api_testka.utils.logging.redaction import describe_action, mask_secrets, scrub
 from je_api_testka.utils.test_record.test_record_class import RECORDED_ATTRIBUTE, test_record_instance
 
 _SHOWN_ERROR_LENGTH: int = 500
 
 
 def _shown(error: str) -> str:
-    text = scrub(error)
+    text = mask_secrets(scrub(error))
     return text if len(text) <= _SHOWN_ERROR_LENGTH else f"{text[:_SHOWN_ERROR_LENGTH]}..."
 
 

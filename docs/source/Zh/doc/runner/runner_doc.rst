@@ -1,62 +1,62 @@
-======
-Runner
-======
+====================
+順序、標籤與平行執行
+====================
 
-三個正交的工具,專門處理大型 action list。它們都吃 ``execute_action`` 同樣
-的 action 格式。runner 專用的 metadata(``id``、``depends_on``、``tags``、``profiles``)可以留在
-kwargs 裡:executor 在呼叫底層 ``AT_`` 函式前會自動拿掉,所以過濾或排序後的 list
-可以直接執行。
-
-平行 Runner
------------
-
-.. code-block:: python
-
-   from je_api_testka.runner import run_actions_parallel
-
-   actions = [["AT_test_api_method", {"http_method": "get",
-                                       "test_url": f"https://x.invalid/{i}"}]
-              for i in range(20)]
-   results = run_actions_parallel(actions, max_workers=8)
-
-Tag 過濾
---------
-
-每個 action 可以在 kwargs 內帶 ``tags`` list。``filter_actions_by_tag`` 只保
-留 tag 跟需求集合有交集的 action。
-
-.. code-block:: python
-
-   from je_api_testka.runner import filter_actions_by_tag
-
-   smoke_only = filter_actions_by_tag(actions, {"smoke"})
-   smoke_plus_untagged = filter_actions_by_tag(actions, {"smoke"}, include_untagged=True)
-
-Dependency-aware 排序
----------------------
-
-``order_actions`` 用 ``id`` / ``depends_on`` 做拓樸排序,有循環就 raise。
-
-.. code-block:: python
-
-   from je_api_testka.runner import order_actions
-
-   ordered = order_actions([
-       ["AT_login",  {"id": "login"}],
-       ["AT_query",  {"id": "query", "depends_on": ["login"]}],
-   ])
-
-資料列
-------
-
-``AT_for_each_row`` 會對 ``.csv``、``.tsv``、``.json`` 檔或內嵌 ``rows`` 清單的每一列執行一次 actions。該列執行期間
-欄位就是變數,並蓋過同名的共用變數。CSV 的值都是文字。某一列失敗不會中止下一列;完全沒有資料列則是錯誤。
+動作上的三個選項決定它何時執行，以及是否屬於這次執行：
 
 .. code-block:: json
 
-   ["AT_for_each_row", {"data_file": "users.csv", "actions": [
-     ["AT_test_api_method", {"http_method": "get", "test_url": "{{base}}/users/{{id}}",
-                             "result_check_dict": {"json.name": "{{name}}"}}]
-   ]}]
+   {
+     "api_testka": [
+       ["AT_test_api_method", {"id": "login", "http_method": "post", "test_url": "{{base}}/login",
+                               "json": {"user": "ann"}, "extract": {"token": "json.token"}}],
+       ["AT_test_api_method", {"id": "profile", "depends_on": ["login"], "tags": ["smoke"],
+                               "http_method": "get", "test_url": "{{base}}/me"}],
+       ["AT_test_api_method", {"tags": ["slow"], "http_method": "get", "test_url": "{{base}}/export"}]
+     ]
+   }
 
-Python 的寫法是 ``je_api_testka.runner`` 的 ``run_for_each_row(actions, data_file="users.csv")``。
+依標籤選擇
+----------
+
+.. code-block:: bash
+
+   apitestka run tests/ --tag smoke
+   apitestka run tests/ --tag smoke --tag slow --include-untagged
+
+第一個指令會執行 ``profile``，並因為 ``profile`` 依賴 ``login`` 而一併執行它。沒有任何動作具有該標籤時，結束碼是 2，所以打錯字不會看起來
+像成功。只要有選到動作，``teardown`` 就會執行。
+
+同時送出多個請求
+----------------
+
+.. code-block:: bash
+
+   apitestka run tests/ --parallel 8
+
+請求會等待它 ``depends_on`` 的動作，以及用 ``extract`` 設定它所用變數的請求。其餘請求會一起送出，數量以指定的值為上限。不是請求的
+命令，例如載入設定檔、啟動模擬伺服器或寫報告，會在原本的位置單獨執行。
+
+用 Python
+---------
+
+.. code-block:: python
+
+   from je_api_testka.runner import filter_actions_by_tag, order_actions, run_actions_parallel
+
+   actions = [
+       ["AT_fake_word", {"id": "second", "depends_on": ["first"], "tags": ["smoke"]}],
+       ["AT_fake_uuid", {"id": "first", "tags": ["smoke"]}],
+   ]
+   ordered = order_actions(filter_actions_by_tag(actions, {"smoke"}))     # first, second
+   results = run_actions_parallel(ordered, max_workers=8)                 # results by index
+
+``order_actions`` 依 ``depends_on`` 排序，動作互相等待時會丟出例外。``run_actions_parallel`` 會同時啟動所有動作，不看 ``depends_on``。
+
+``RetryPolicy`` 與 ``retry_call`` 可以重試任何函式：
+
+.. code-block:: python
+
+   from je_api_testka import RetryPolicy, retry_call
+
+   retry_call(print, "ready", policy=RetryPolicy(max_attempts=5, initial_delay_seconds=1))

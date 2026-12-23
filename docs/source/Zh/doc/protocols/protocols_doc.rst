@@ -1,95 +1,106 @@
-============================
-其他協定後端
-============================
+========
+其他協定
+========
 
-除了內建的 ``requests`` 與 ``httpx`` 兩個 HTTP 後端之外,APITestka 還提供
-四個輕量 wrapper,涵蓋常見的現代協定。
+WebSocket、Server-Sent Events、GraphQL 與 gRPC 有各自的命令。它們和 :doc:`HTTP 請求 <../http/http_doc>`\ 一樣接受 ``result_check_dict`` 與
+``extract``，紀錄也會出現在每一種報告裡。
 
-WebSocket(可選)
------------------
+WebSocket
+---------
 
-裝 optional 套件:
+需要 ``websocket`` extra。
 
-.. code-block:: bash
+.. code-block:: json
 
-   pip install 'je_api_testka[websocket]'
+   ["AT_test_api_method_websocket", {
+     "url": "ws://127.0.0.1:8765/chat", "messages": ["ping"], "expected_replies": 1,
+     "result_check_dict": {"messages_received[0]": "pong"}
+   }]
 
-Send-then-receive helper,同步 / 非同步皆可:
-
-.. code-block:: python
-
-   from je_api_testka import (
-       test_api_method_websocket,
-       test_api_method_websocket_async,
-   )
-
-   test_api_method_websocket(
-       url="ws://echo.invalid",
-       messages=["ping"],
-       expected_replies=1,
-   )
+它會送出訊息並等待回覆。``messages_received`` 是收到的回覆，``json`` 是同樣的回覆，內容是 JSON 時會解析（``json[0].type``），``text`` 則是
+全部合在一起的文字。在 Python 裡有 ``test_api_method_websocket`` 與 ``test_api_method_websocket_async``。
 
 Server-Sent Events
 ------------------
 
-``iter_sse_events`` 是 SSE stream 的 generator;``test_api_method_sse``
-擷取最多 ``max_events`` 筆並寫進全域紀錄。
+.. code-block:: json
+
+   ["AT_test_api_method_sse", {
+     "url": "https://api.example.invalid/stream", "max_events": 2,
+     "result_check_dict": {"events": {"$length": 2}, "json[0].state": "ready"},
+     "extract": {"job": "json[0].job_id"}
+   }]
+
+它會讀到收滿 ``max_events`` 筆為止。``events`` 含有每一筆的 ``data``、``event`` 與 ``id``，``json`` 是解析後的資料；也有 ``status_code``、
+``headers`` 與 ``text``。在 Python 裡，``iter_sse_events`` 會逐一給出事件：
 
 .. code-block:: python
 
-   from je_api_testka import iter_sse_events, test_api_method_sse
+   from je_api_testka import iter_sse_events
 
-   for event in iter_sse_events("http://api/stream", max_events=5):
-       print(event)
-
-   record = test_api_method_sse("http://api/stream", max_events=5)
+   for event in iter_sse_events("https://api.example.invalid/stream", max_events=5):
+       print(event["data"])
 
 GraphQL
 -------
 
-薄薄的 wrapper,組好 JSON body 然後丟給 httpx wrapper。
+.. code-block:: json
 
-.. code-block:: python
+   ["AT_test_api_method_graphql", {
+     "url": "https://api.example.invalid/graphql",
+     "query": "query Get($id: ID!) { user(id: $id) { name } }",
+     "variables": {"id": "42"},
+     "result_check_dict": {"json.data.user.name": "Ann", "json.errors": {"$exists": false}}
+   }]
 
-   from je_api_testka import test_api_method_graphql, test_api_method_graphql_async
-
-   test_api_method_graphql(
-       "https://api/graphql",
-       query="query Get($id: ID!) { user(id: $id) { id name } }",
-       variables={"id": "42"},
-   )
+GraphQL 伺服器在查詢失敗時也會回應 200，所以請像上面一樣檢查 ``json.errors``。在 Python 裡有 ``test_api_method_graphql`` 與
+``test_api_method_graphql_async``；其他選項與 ``httpx`` 後端相同。
 
 gRPC
 ----
 
-``test_api_method_grpc``\ （``AT_test_api_method_grpc``）以路徑呼叫 unary 或 server-streaming 方法，不需要產生的程式碼。
-需要 ``grpc`` extra。
+需要 ``grpc`` extra。以路徑呼叫方法，不需要產生的程式碼：
 
-.. code-block:: python
+.. code-block:: json
 
-   from je_api_testka import test_api_method_grpc
-
-   test_api_method_grpc(
-       "localhost:50051", "shop.Catalog/Get", {"sku": "a"},
-       metadata={"authorization": f"Bearer {token}"},
-       result_check_dict={"status_code": "OK", "json.stock": {"$gt": 0}},
-       options={"descriptor_set": "shop.binpb"},
-   )
+   ["AT_test_api_method_grpc", {
+     "target": "localhost:50051", "method": "shop.Catalog/Get", "message": {"sku": "a"},
+     "metadata": {"authorization": "Bearer {{token}}"},
+     "result_check_dict": {"status_code": "OK", "json.stock": {"$gt": 0}},
+     "options": {"descriptor_set": "shop.binpb"}
+   }]
 
 .. code-block:: bash
 
    protoc --include_imports --descriptor_set_out=shop.binpb shop.proto
 
-* 有 ``descriptor_set`` 時，``message`` 是必須符合請求訊息的 JSON 物件；紀錄裡的 ``json`` 是回應，欄位名稱與
-  ``.proto`` 檔相同，也包含預設值。64 位元整數是字串，與 protobuf 的 JSON 對應相同。
-* 沒有時，``bytes`` 原樣送出、文字以 UTF-8 送出、其他值以 JSON 送出；回應以 JSON 或文字讀取。``GrpcStubServer``
-  就是這樣回應的。
-* stream 的 ``json`` 是清單。descriptor set 會說明哪些方法是 stream；沒有時請設定 ``"stream": true``。
-  不支援請求端是 stream 的方法。
-* ``tls`` 使用系統的憑證，``ca_file`` 使用另一個憑證機構，``client_cert`` 與 ``client_key`` 是用戶端憑證。
-  都沒有時連線不加密。
-* ``status_code`` 是狀態的名稱。``OK`` 以外的狀態（包括 ``UNAVAILABLE`` 與 ``DEADLINE_EXCEEDED``）都算失敗，
-  除非 ``result_check_dict`` 指定了它，例如 ``{"status_code": "NOT_FOUND"}``。
-* ``headers`` 與 ``trailers`` 是回應的 metadata；二進位值（``-bin``）在這裡是 base64 文字。
+.. list-table::
+   :header-rows: 1
+   :widths: 31 69
 
-``timeout`` 是整個呼叫的時間。gRPC 會自己解析主機名稱，所以 DNS override 不適用，cassette 與追蹤也不適用。
+   * - ``options`` 的選項
+     - 說明
+   * - ``descriptor_set``
+     - 編譯後的 ``.proto`` 檔。此時 ``message`` 是必須符合請求的 JSON 物件，``json`` 是使用 ``.proto`` 檔名稱的回應，也包含預設值；64 位元整數是字串
+   * - ``stream``
+     - 方法是 server streaming 時設為 ``true``；有 descriptor set 時不需要。此時 ``json`` 是清單
+   * - ``tls``
+     - 以系統的憑證使用 TLS
+   * - ``ca_file``
+     - 信任另一個憑證機構
+   * - ``client_cert``、``client_key``
+     - 用戶端憑證
+
+沒有 descriptor set 時，``bytes`` 原樣送出、文字以 UTF-8 送出、其他值以 JSON 送出，回應則以 JSON 或文字讀取。沒有任何 TLS 選項時連線
+不加密。
+
+``status_code`` 是狀態的名稱。``OK`` 以外的狀態都算失敗，包括 ``UNAVAILABLE`` 與 ``DEADLINE_EXCEEDED``，除非有檢查指定了它：
+``{"status_code": "NOT_FOUND"}``。``headers`` 與 ``trailers`` 是回應的 metadata；二進位值（``-bin``）在這裡是 base64。``timeout`` 是整個呼叫的
+時間。
+
+不支援請求端是串流的方法，cassette、DNS 覆寫與追蹤也不適用於 gRPC。
+
+測試的對象
+----------
+
+:doc:`模擬伺服器 <../mock_server/mock_server_doc>`\ 也能回應 WebSocket 與 gRPC。

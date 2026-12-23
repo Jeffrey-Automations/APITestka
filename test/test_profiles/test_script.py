@@ -51,6 +51,27 @@ def test_plain_action_file_runs_functionally_only(tmp_path):
     assert _problems(str(path), "load") == ["execution_profiles has no load profile"]
 
 
+def test_teardown_steps_belong_to_profiles_too(tmp_path):
+    clean = ["AT_test_api_method", {"http_method": "delete", "test_url": "https://api.invalid/a"}]
+    path = tmp_path / "script.json"
+
+    def write(*teardown):
+        path.write_text(json.dumps({"api_testka": [STEP], "teardown": list(teardown),
+                                    "execution_profiles": {"load": LOAD}}), encoding="utf-8")
+        return str(path)
+
+    assert prepare_run(write(clean), "functional").teardown == [clean]
+    assert _problems(write(clean), "load") == [
+        "teardown 1 (AT_test_api_method): a load test runs no teardown; name the profiles of this step without load"]
+    named = [clean[0], {**clean[1], "profiles": ["functional", "synthetic"]}]
+    assert prepare_run(write(named), "load").teardown == []
+    assert prepare_run(write(named), "functional").teardown == [named]
+    assert _problems(write(["AT_no_such_command"]), "functional") == [
+        "teardown 1 (AT_no_such_command): unknown command"]
+    path.write_text(json.dumps({"api_testka": [STEP], "teardown": {}}), encoding="utf-8")
+    assert _problems(str(path), "functional") == ["teardown must be a list of actions"]
+
+
 def test_steps_run_in_the_order_of_their_dependencies(script):
     late = ["AT_test_api_method", {"http_method": "get", "test_url": "https://api.invalid/b", "depends_on": ["home"]}]
     prepared = prepare_run(script([late, STEP], {"load": LOAD}), "load")

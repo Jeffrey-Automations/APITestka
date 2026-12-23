@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Dict, Mapping, Optional
 
 from je_api_testka.utils.exception.exceptions import MockServerException
+from je_api_testka.utils.file_process.document_file import read_document
 from je_api_testka.utils.mock_server.flask_mock_server import FlaskMockServer
 from je_api_testka.utils.mock_server.protocol_mocks import (
     start_grpc_mock,
@@ -63,9 +64,9 @@ def _apply_http(server: FlaskMockServer, http: Mapping[str, object], base_dir: P
     if "openapi" in http:
         spec_path = base_dir / str(http["openapi"])
         try:
-            spec = json.loads(spec_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as error:
-            raise MockServerException(f"{spec_path}: cannot read OpenAPI document: {error!r}") from error
+            spec = read_document(str(spec_path))
+        except (OSError, ValueError) as error:
+            raise MockServerException(f"{spec_path}: cannot read OpenAPI document: {error}") from error
         server.load_openapi(spec)
 
 

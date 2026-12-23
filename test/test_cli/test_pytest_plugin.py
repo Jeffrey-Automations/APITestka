@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from je_api_testka import test_api_method_requests as requests_request
+
 PLUGIN = "je_api_testka.pytest_plugin.plugin"
 ROOT = str(Path(__file__).parents[2])
 
@@ -24,6 +26,13 @@ def test_record_fixture_was_cleaned_between_tests(apitestka_record):
 def test_clean_record_fixture(apitestka_clean_record):
     """Fixture exists and yields without raising."""
     assert apitestka_clean_record is None
+
+
+def test_mock_server_fixture_serves_at_once(apitestka_mock_server):
+    apitestka_mock_server.add_router({"/": lambda: "mine"}, methods=["GET"])
+    url = f"http://{apitestka_mock_server.host}:{apitestka_mock_server.port}/"
+    result = requests_request("get", url, result_check_dict={"status_code": 200, "text": "mine"})
+    assert result is not None
 
 
 @pytest.fixture
@@ -44,6 +53,18 @@ def _action_file(pytester, name, actions):
 
 def _get(url, **options):
     return ["AT_test_api_method", {"http_method": "get", "test_url": url, **options}]
+
+
+def test_imported_request_functions_are_no_tests(pytester, run_pytest, mock_url):
+    """pytest took ``test_api_method_requests`` for a test and failed on its ``http_method`` parameter."""
+    pytester.makepyfile(f"""
+        from je_api_testka import test_api_method_httpx, test_api_method_requests
+
+        def test_health(apitestka_record):
+            test_api_method_requests("get", "{mock_url}/get", result_check_dict={{"status_code": 200}})
+            assert not apitestka_record.error_record_list
+    """)
+    run_pytest().assert_outcomes(passed=1)
 
 
 def test_action_files_are_tests(pytester, run_pytest, mock_url):

@@ -1,98 +1,107 @@
-============================
-Extra Protocol Backends
-============================
+===============
+Other Protocols
+===============
 
-In addition to the stock ``requests`` and ``httpx`` HTTP backends, APITestka
-ships four lightweight wrappers for common modern protocols.
+WebSocket, Server-Sent Events, GraphQL and gRPC have commands of their own. They take ``result_check_dict`` and ``extract`` like an
+:doc:`HTTP request <../http/http_doc>`, and their records are in every report.
 
-WebSocket (optional)
----------------------
+WebSocket
+---------
 
-Install the optional dependency:
+Needs the ``websocket`` extra.
 
-.. code-block:: bash
+.. code-block:: json
 
-   pip install 'je_api_testka[websocket]'
+   ["AT_test_api_method_websocket", {
+     "url": "ws://127.0.0.1:8765/chat", "messages": ["ping"], "expected_replies": 1,
+     "result_check_dict": {"messages_received[0]": "pong"}
+   }]
 
-Send-then-receive helper, sync or async:
-
-.. code-block:: python
-
-   from je_api_testka import (
-       test_api_method_websocket,
-       test_api_method_websocket_async,
-   )
-
-   test_api_method_websocket(
-       url="ws://echo.invalid",
-       messages=["ping"],
-       expected_replies=1,
-   )
+It sends the messages and waits for the replies. ``messages_received`` holds them, ``json`` the same replies parsed when they are
+JSON (``json[0].type``), and ``text`` all of them together. In Python there are ``test_api_method_websocket`` and
+``test_api_method_websocket_async``.
 
 Server-Sent Events
 ------------------
 
-``iter_sse_events`` is a generator over an SSE stream. ``test_api_method_sse``
-captures up to ``max_events`` events and stores the result into the global
-record.
+.. code-block:: json
+
+   ["AT_test_api_method_sse", {
+     "url": "https://api.example.invalid/stream", "max_events": 2,
+     "result_check_dict": {"events": {"$length": 2}, "json[0].state": "ready"},
+     "extract": {"job": "json[0].job_id"}
+   }]
+
+It reads until ``max_events`` have arrived. ``events`` holds ``data``, ``event`` and ``id`` of each, ``json`` the parsed data;
+``status_code``, ``headers`` and ``text`` are there too. In Python, ``iter_sse_events`` gives the events one by one:
 
 .. code-block:: python
 
-   from je_api_testka import iter_sse_events, test_api_method_sse
+   from je_api_testka import iter_sse_events
 
-   for event in iter_sse_events("http://api/stream", max_events=5):
-       print(event)
-
-   record = test_api_method_sse("http://api/stream", max_events=5)
+   for event in iter_sse_events("https://api.example.invalid/stream", max_events=5):
+       print(event["data"])
 
 GraphQL
 -------
 
-Thin wrapper that builds the JSON body and forwards to the httpx wrappers.
+.. code-block:: json
 
-.. code-block:: python
+   ["AT_test_api_method_graphql", {
+     "url": "https://api.example.invalid/graphql",
+     "query": "query Get($id: ID!) { user(id: $id) { name } }",
+     "variables": {"id": "42"},
+     "result_check_dict": {"json.data.user.name": "Ann", "json.errors": {"$exists": false}}
+   }]
 
-   from je_api_testka import test_api_method_graphql, test_api_method_graphql_async
-
-   test_api_method_graphql(
-       "https://api/graphql",
-       query="query Get($id: ID!) { user(id: $id) { id name } }",
-       variables={"id": "42"},
-   )
+A GraphQL server answers 200 even when the query failed, so check ``json.errors`` as above. In Python there are
+``test_api_method_graphql`` and ``test_api_method_graphql_async``; other options are those of the ``httpx`` backend.
 
 gRPC
 ----
 
-``test_api_method_grpc`` (``AT_test_api_method_grpc``) calls a unary or server-streaming method by its path, without
-generated code. It needs the ``grpc`` extra.
+Needs the ``grpc`` extra. A method is called by its path, without generated code:
 
-.. code-block:: python
+.. code-block:: json
 
-   from je_api_testka import test_api_method_grpc
-
-   test_api_method_grpc(
-       "localhost:50051", "shop.Catalog/Get", {"sku": "a"},
-       metadata={"authorization": f"Bearer {token}"},
-       result_check_dict={"status_code": "OK", "json.stock": {"$gt": 0}},
-       options={"descriptor_set": "shop.binpb"},
-   )
+   ["AT_test_api_method_grpc", {
+     "target": "localhost:50051", "method": "shop.Catalog/Get", "message": {"sku": "a"},
+     "metadata": {"authorization": "Bearer {{token}}"},
+     "result_check_dict": {"status_code": "OK", "json.stock": {"$gt": 0}},
+     "options": {"descriptor_set": "shop.binpb"}
+   }]
 
 .. code-block:: bash
 
    protoc --include_imports --descriptor_set_out=shop.binpb shop.proto
 
-* With ``descriptor_set``, ``message`` is a JSON object that has to fit the request message, and ``json`` in the
-  record is the response with the field names of the ``.proto`` file, defaults included. 64-bit integers are strings,
-  as in protobuf's JSON mapping.
-* Without one, ``bytes`` are sent unchanged, text as UTF-8 and any other value as JSON; a response is read as JSON or
-  text. ``GrpcStubServer`` answers this way.
-* A stream gives a list in ``json``. A descriptor set says which methods stream; without one set ``"stream": true``.
-  Methods that take a stream of requests are not supported.
-* ``tls`` uses the system's certificates, ``ca_file`` another authority, ``client_cert`` and ``client_key`` a client
-  certificate. Without them the connection is not encrypted.
-* ``status_code`` is the name of the status. Any status but ``OK``, ``UNAVAILABLE`` and ``DEADLINE_EXCEEDED``
-  included, fails the call unless ``result_check_dict`` names it, as in ``{"status_code": "NOT_FOUND"}``.
-* ``headers`` and ``trailers`` hold the response metadata; a binary value (``-bin``) is base64 text there.
+.. list-table::
+   :header-rows: 1
+   :widths: 31 69
 
-``timeout`` is for the whole call. gRPC resolves host names itself, so a DNS override does not apply, and neither do
-cassettes and tracing.
+   * - Option in ``options``
+     - Meaning
+   * - ``descriptor_set``
+     - The compiled ``.proto`` files. ``message`` is then a JSON object that must fit the request, and ``json`` is the response with the names of the ``.proto`` file, defaults included; 64-bit integers are strings
+   * - ``stream``
+     - ``true`` for a server-streaming method; not needed with a descriptor set. ``json`` is then a list
+   * - ``tls``
+     - Use TLS with the certificates of the system
+   * - ``ca_file``
+     - Trust another authority
+   * - ``client_cert``, ``client_key``
+     - A client certificate
+
+Without a descriptor set, ``bytes`` are sent as they are, text as UTF-8 and other values as JSON, and the answer is read as JSON or
+text. Without a TLS option the connection is not encrypted.
+
+``status_code`` is the name of the status. Any status but ``OK`` fails, ``UNAVAILABLE`` and ``DEADLINE_EXCEEDED`` included, unless a
+check names it: ``{"status_code": "NOT_FOUND"}``. ``headers`` and ``trailers`` hold the metadata of the answer; a binary value (``-bin``) is
+base64 there. ``timeout`` is for the whole call.
+
+Methods that take a stream of requests are not supported, and cassettes, DNS overrides and tracing do not apply to gRPC.
+
+Something to test against
+-------------------------
+
+The :doc:`mock server <../mock_server/mock_server_doc>` also answers WebSocket and gRPC.

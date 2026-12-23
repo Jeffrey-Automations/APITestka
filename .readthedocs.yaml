@@ -25,3 +25,6 @@ sphinx:
 python:
   install:
   - requirements: docs/requirements.txt
+  # The API reference imports the package.
+  - method: pip
+    path: .

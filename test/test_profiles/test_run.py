@@ -68,6 +68,22 @@ def test_functional_run_passes_and_fails_by_its_checks(script):
     assert "status_code" in failed.problems[0]
 
 
+def test_functional_run_tears_down_even_after_a_failure(tmp_path, mock_url):
+    path = tmp_path / "script.json"
+    path.write_text(json.dumps({
+        "api_testka": [["AT_test_api_method", {"http_method": "get", "test_url": f"{mock_url}/get",
+                                               "result_check_dict": {"status_code": 201}}]],
+        "teardown": [["AT_set_variable", {"name": "torn_down", "value": "yes"}],
+                     ["AT_test_api_method", {"http_method": "get", "test_url": f"{mock_url}/get",
+                                             "result_check_dict": {"status_code": 202}}]]}), encoding="utf-8")
+    try:
+        result = run_functional(prepare_run(str(path), "functional"))
+        assert variable_store.get("torn_down") == "yes"
+    finally:
+        variable_store.clear()
+    assert (result.ok, result.summary) == (False, {"steps": 1, "failed": 2})
+
+
 def test_monitor_alerts_after_the_threshold_and_on_recovery(script, web_runner, monkeypatch):
     prepared = prepare_run(script(200, {"synthetic": {"interval_seconds": 7, "failure_threshold": 2}}), "synthetic")
     real, outcomes = run.run_functional, iter([None, "down", "down", None])

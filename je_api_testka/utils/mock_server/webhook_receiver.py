@@ -23,6 +23,7 @@ class WebhookReceiver:
         self._buffer: Deque[Dict[str, Any]] = deque(maxlen=buffer_size)
 
     def attach(self, app: Flask, route: str = "/webhook") -> None:
+        """Receive what is posted to ``route`` of a Flask application."""
         view_name = f"webhook_{route.strip('/').replace('/', '_') or 'root'}"
 
         def _view():
@@ -42,13 +43,16 @@ class WebhookReceiver:
         app.route(route, methods=["POST", "PUT"])(_view)
 
     def pop_latest(self) -> Optional[Dict[str, Any]]:
+        """The newest payload, or ``None``; it stays in the buffer."""
         with self._lock:
             return self._buffer[-1] if self._buffer else None
 
     def all(self) -> list:
+        """Every payload that is kept, oldest first."""
         with self._lock:
             return list(self._buffer)
 
     def clear(self) -> None:
+        """Forget every payload."""
         with self._lock:
             self._buffer.clear()

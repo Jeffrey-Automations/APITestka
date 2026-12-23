@@ -1,96 +1,57 @@
-==============================
-Response Diff, Contract & SLA
-==============================
+=========
+Comparing
+=========
 
-Three layered checks for catching regressions without writing assertions
-case by case.
+Comparing finds changes that nobody wrote a check for.
 
-diff_payloads
--------------
-
-Structural diff between two JSON-like payloads.
+Two answers
+-----------
 
 .. code-block:: python
 
-   from je_api_testka import diff_payloads
+   from je_api_testka.diff import diff_payloads
 
-   diff = diff_payloads({"a": 1, "b": 2}, {"a": 1, "b": 3})
-   diff.changed   # {'b': (2, 3)}
-   diff.added     # {}
-   diff.removed   # {}
-   diff.is_empty  # False
+   diff = diff_payloads({"a": 1, "b": 2, "at": "10:01"}, {"a": 1, "b": 3, "at": "10:02"}, ignore_paths=["at"])
+   diff.changed      # {'b': (2, 3)}
+   diff.added        # {}
+   diff.removed      # {}
+   diff.is_empty     # False
 
-Pass ``ignore_paths`` to skip volatile fields:
+The payloads can be the ``json`` of two :doc:`records <../test_record/test_record_doc>`, for example of the same request to two environments. The
+**Records & Reports** page of the :doc:`GUI <../gui/gui_doc>` compares two answers as well. To compare with a stored answer, use a
+:doc:`snapshot <../assertion/assertion_doc>`.
 
-.. code-block:: python
-
-   diff_payloads(left, right, ignore_paths=["timestamp", "request_id"])
-
-OpenAPI contract drift
-----------------------
+Two OpenAPI documents
+---------------------
 
 .. code-block:: python
 
-   from je_api_testka import diff_openapi_specs
-
-   drift = diff_openapi_specs(prev_spec, current_spec)
-   drift.added_paths
-   drift.removed_paths
-   drift.added_operations
-   drift.removed_operations
-   drift.schema_changes  # dict keyed by 'METHOD /path'
-
-Render the same drift as a markdown changelog:
-
-.. code-block:: python
-
+   from je_api_testka.diff import diff_openapi_specs
    from je_api_testka.spec import openapi_changelog
+   from je_api_testka.utils.file_process.document_file import read_document
 
-   print(openapi_changelog(prev_spec, current_spec))
+   before, after = read_document("openapi.v1.json"), read_document("openapi.v2.json")
+   drift = diff_openapi_specs(before, after)
+   drift.added_paths, drift.removed_paths
+   drift.added_operations, drift.removed_operations
+   drift.schema_changes                                # by "METHOD /path"
+   print(openapi_changelog(before, after))             # the same as Markdown
 
-Inferring OpenAPI from recorded traffic
----------------------------------------
-
-``records_to_openapi`` turns test records into an OpenAPI 3.1 document. Records with the same
-method and path merge into one operation: every status code seen gets a response entry, query
-parameter names become ``in: query`` parameters, and JSON or text bodies become response and
-request-body schemas. ``build_openapi`` adds records read back from saved JSON reports, and
-``export_openapi`` writes the result as UTF-8 JSON.
-
-.. code-block:: python
-
-   from je_api_testka.spec import build_openapi, export_openapi, load_report_records
-
-   records = load_report_records("run_success.json")      # from generate_json_report
-   spec = build_openapi(["run_success.json"], title="Shop API")
-   export_openapi("openapi.json", ["run_success.json"])
-
-Response time SLA
------------------
-
-``ResponseSLA`` carries ``max_ms`` and ``p95_ms`` thresholds; ``assert_sla``
-walks a list of records and raises ``APIAssertException`` on breach. Without
-``records`` it checks the successes in the shared test record, and ``sla`` may also
-be a plain mapping, which is the form JSON actions use.
+Response times
+--------------
 
 .. code-block:: python
 
    from je_api_testka.diff.sla_check import ResponseSLA, assert_sla
 
-   sla = ResponseSLA(max_ms=2000, p95_ms=1500)
-   assert_sla(records, sla)
-   assert_sla(sla={"max_ms": 2000})       # the run recorded so far
+   assert_sla(sla=ResponseSLA(max_ms=2000, p95_ms=1500))      # the requests recorded so far
+
+It raises ``APIAssertException`` when a request took longer than ``max_ms``, or the 95th percentile is above ``p95_ms``. In an action
+file:
 
 .. code-block:: json
 
-   [["AT_assert_sla", {"sla": {"max_ms": 2000, "p95_ms": 1500}}]]
+   ["AT_assert_sla", {"sla": {"max_ms": 2000, "p95_ms": 1500}}]
 
-Executor commands
------------------
-
-* ``AT_diff_payloads``
-* ``AT_diff_openapi_specs``
-* ``AT_assert_sla``
-* ``AT_openapi_changelog``
-* ``AT_records_to_openapi``
-* ``AT_export_openapi``
+To compare the times of a run with those before it, see :doc:`trends <../report/report_doc>`; to compare what failed in two runs, see
+``diff_runs`` there.

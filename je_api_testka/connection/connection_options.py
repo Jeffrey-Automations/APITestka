@@ -8,7 +8,7 @@ Unified connection options applied across the requests / httpx wrappers.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional, Tuple, Union
+from typing import Mapping, Optional, Tuple, Union
 
 
 @dataclass
@@ -18,6 +18,12 @@ class ConnectionOptions:
     cert: Optional[Union[str, Tuple[str, str]]] = None
     proxies: Optional[dict] = None
     verify: Union[bool, str] = True
+
+
+def with_auth_pair(options: Mapping[str, object]) -> dict:
+    """Copy request options; ``"auth": [name, password]`` from JSON becomes the tuple both HTTP libraries want."""
+    auth = options.get("auth")
+    return {**options, "auth": tuple(auth)} if isinstance(auth, list) else dict(options)
 
 
 def apply_to_requests_kwargs(options: ConnectionOptions, kwargs: dict) -> dict:

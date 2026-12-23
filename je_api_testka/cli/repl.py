@@ -1,8 +1,8 @@
 """
 Minimal REPL for APITestka.
 
-Reads a JSON action per line from stdin, executes it, prints the result, and
-loops. Exit with ``exit`` / ``quit`` or EOF. Designed for piping in scripts as
+Reads one JSON action, or a list of actions, per line from stdin, executes it,
+prints the result, and loops. Exit with ``exit`` / ``quit`` or EOF. Designed for piping in scripts as
 well as interactive use.
 """
 from __future__ import annotations
@@ -35,12 +35,19 @@ def repl_loop(input_stream: TextIO = None, output_stream: TextIO = None,
             print(f"invalid JSON: {error}", file=out)
             continue
         try:
-            result = execute_action(payload if isinstance(payload, list) else [payload])
+            result = execute_action(_as_action_list(payload))
             print(json.dumps(_jsonable(result), default=str, ensure_ascii=False), file=out)
             processed += 1
         except Exception as error:
             print(f"error: {error!r}", file=out)
     return processed
+
+
+def _as_action_list(payload: object) -> object:
+    """Wrap a single ``["AT_...", {...}]`` action; a list of actions or a whole document stays as it is."""
+    if isinstance(payload, list) and payload:
+        return [payload] if isinstance(payload[0], str) else payload
+    return payload
 
 
 def _iter_lines(inp: TextIO, out: TextIO, show_prompt: bool) -> Iterable[str]:

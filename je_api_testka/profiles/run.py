@@ -16,12 +16,11 @@ from typing import Any, Callable, Dict, Iterator, List, Optional
 
 from je_api_testka.integrations.load_density_runner import run_load_test
 from je_api_testka.profiles.script import FUNCTIONAL, FunctionalOptions, PreparedRun
+from je_api_testka.runner.action_run import run_actions
 from je_api_testka.runner.failure_count import FailureCount
 from je_api_testka.runner.isolation import isolated_run
-from je_api_testka.runner.suite import SuiteOptions, run_suite
+from je_api_testka.runner.suite import SuiteOptions
 from je_api_testka.utils.exception.exceptions import APIAssertException, APITesterException
-from je_api_testka.utils.executor.action_executor import executor
-from je_api_testka.utils.executor.action_step import REQUEST_COMMANDS
 
 WEB_RUNNER_MISSING: str = ("the synthetic profile repeats its check with WebRunner's monitor. "
                            "Install with `pip install je_web_runner`.")
@@ -47,11 +46,10 @@ class ProfileResult:
 
 
 def run_functional(prepared: PreparedRun) -> ProfileResult:
-    """Run the steps once; a step that raised and a request recorded as failed both fail the run."""
+    """Run the steps once, then the teardown; an action that raised and a request recorded as failed fail the run."""
     workers = prepared.options.workers if isinstance(prepared.options, FunctionalOptions) else 1
     with FailureCount() as failures:
-        count = run_suite(prepared.actions, SuiteOptions(workers=workers), executor.execute_action,
-                          REQUEST_COMMANDS.__contains__)
+        count = run_actions(prepared.actions, prepared.teardown, SuiteOptions(workers=workers))
     return ProfileResult(FUNCTIONAL, failures.descriptions(), {"steps": count, "failed": failures.failed})
 
 

@@ -3,13 +3,13 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
-from typing import Tuple
+from typing import Any, Tuple
 
 from je_api_testka.data.env_profile import load_env_profile
 from je_api_testka.data.variable_store import variable_store
-from je_api_testka.runner.suite import SuiteOptions, run_suite
-from je_api_testka.utils.executor.action_executor import execute_action, execute_files, executor
-from je_api_testka.utils.executor.action_step import REQUEST_COMMANDS
+from je_api_testka.runner.action_run import run_actions
+from je_api_testka.runner.suite import SuiteOptions
+from je_api_testka.utils.executor.action_executor import execute_action, execute_files, executor, teardown_actions
 from je_api_testka.utils.file_process.get_dir_file_list import get_dir_files_as_list
 from je_api_testka.utils.json.json_file.json_file import read_action_json
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
@@ -20,9 +20,18 @@ EXIT_USAGE: int = 2
 
 
 def run_action_file(file: str, options: SuiteOptions | None = None) -> int:
-    """Run the actions ``options`` select from one action file and return how many that were."""
-    actions = executor.settings.rules.extract(read_action_json(file))
-    return run_suite(actions, options or SuiteOptions(), executor.execute_action, REQUEST_COMMANDS.__contains__)
+    """:func:`run_action_document` for a file."""
+    return run_action_document(read_action_json(file), options)
+
+
+def run_action_document(document: Any, options: SuiteOptions | None = None) -> int:
+    """
+    Run the actions ``options`` select from the content of an action file and return how many that were.
+
+    Its ``teardown`` actions run last, whatever happened, unless nothing was selected.
+    """
+    return run_actions(executor.settings.rules.extract(document), teardown_actions(document),
+                       options or SuiteOptions())
 
 
 def name_and_value(text: str) -> Tuple[str, str]:

@@ -58,6 +58,7 @@ je_api_testka/
 ├── contract/              # Pact-style consumer contracts, provider verification, OpenAPI check
 ├── security/              # Auth helpers, header scan, fuzzing, pip-audit wrapper
 ├── runner/                # Parallel runner, tag filter, dependency ordering
+├── validation/            # Static checks of action files and their JSON Schema
 ├── integrations/          # cURL and HAR import, webhook notify, GitHub PR comment, LoadDensity bridge
 ├── profiles/              # One script as functional test, load test or monitor (execution_profiles)
 ├── ai/                    # Pluggable text-completion backend (no-op by default; Anthropic reference backend)
@@ -204,7 +205,7 @@ All code must pass static analysis without warnings from SonarQube, Codacy, Pyli
 
 - **README parity.** This repository ships `README.md` (English) alongside the translated `README/README_zh-CN.md` and `README/README_zh-TW.md`. All three must stay current with the code.
 - When a change alters anything user-facing — features, commands, CLI flags, install/setup steps, configuration, or requirements — update `README.md`, **both translated READMEs (`README/README_zh-CN.md` and `README/README_zh-TW.md`), and the affected `docs/` sources, all in the same commit**, keeping their section structure and content aligned across languages. The translations must reflect the English content, not merely match its headings.
-- Never update one language, or `README.md` alone, and leave the other READMEs or the docs stale. No automated README-parity guard exists, so verify this by hand before committing.
+- Never update one language, or `README.md` alone, and leave the other READMEs or the docs stale. `test/test_docs/test_docs_sync.py` compares structure, code blocks, commands and options, but not what the text says, so read the translations before committing.
 
 ## Stage commits, `progress.md`, `docs/updates/` and `architecture.md`
 

@@ -4,17 +4,21 @@ Put a cassette in use: every request of the ``requests`` and ``httpx`` wrappers 
 ``auto`` answers what the cassette held when it was opened and sends (and records) the rest, ``replay`` never
 touches the network and fails on a request the cassette does not hold, ``record`` sends everything and
 replaces what the cassette holds. What was recorded since the cassette was opened is not replayed yet: a
-retried or polled request goes out again, and the last response is the one that stays.
+retried or polled request goes out again.
 
-A request is recognised by its method, URL and body, so a cassette holds one response for each. Request
-headers are neither compared nor stored; ``Set-Cookie`` values are masked. URLs, request bodies and response
-bodies are stored as they are: use test accounts, and look through a cassette before sharing it.
+A request is recognised by its method, URL and body. When it was sent several times, its responses are replayed
+in the order they came, and the last one answers everything after that.
+
+Request headers are neither compared nor stored; ``Set-Cookie`` values are masked. URLs, request bodies and
+response bodies are stored as they are: use test accounts, and look through a cassette before sharing it.
 """
 from __future__ import annotations
 
 import re
+from collections import Counter
 from contextlib import contextmanager
 from http import HTTPStatus
+from threading import Lock
 from typing import Any, Dict, Iterator, List, Mapping, Optional, Set, Tuple
 
 from je_api_testka.connection.cassette import Cassette, CassetteRecord, encode_body
@@ -45,7 +49,9 @@ class ActiveCassette:
         except (OSError, TypeError, ValueError) as error:
             raise APICassetteException(f"cannot read the cassette {file_path}: {error}") from error
         self.mode = mode
+        self._lock = Lock()
         self._recorded: Set[Tuple[str, str, str]] = set()
+        self._replayed: Counter[Tuple[str, str, str]] = Counter()
 
     @property
     def replays(self) -> bool:
@@ -58,12 +64,15 @@ class ActiveCassette:
         return self.mode != REPLAY
 
     def find(self, method: str, url: str, headers: Mapping[str, str], body: Any) -> CassetteRecord:
-        """Return the stored response; raise ``APICassetteException`` when there is none."""
-        text = _request_text(headers, body)
-        record = None if (method, url, text) in self._recorded else self.cassette.get(method, url, text)
-        if record is None:
-            raise APICassetteException(f"the cassette {self.cassette.path} holds no {method} {scrub(url)}")
-        return record
+        """Return the next stored response; raise ``APICassetteException`` when there is none."""
+        request = (method, url, _request_text(headers, body))
+        with self._lock:
+            stored = [] if request in self._recorded else self.cassette.responses(*request)
+            if not stored:
+                raise APICassetteException(f"the cassette {self.cassette.path} holds no {method} {scrub(url)}")
+            position = min(self._replayed[request], len(stored) - 1)
+            self._replayed[request] += 1
+        return stored[position]
 
     def keep(self, response: Any) -> None:
         """Store a live ``requests`` or ``httpx`` response, and the redirects that led to it."""
@@ -71,11 +80,20 @@ class ActiveCassette:
             request = step.request
             text, encoding = encode_body(step.content)
             request_body = _request_text(request.headers, _request_content(request))
-            self._recorded.add((request.method, str(request.url), request_body))
-            self.cassette.put(CassetteRecord(
+            record = CassetteRecord(
                 method=request.method, url=str(request.url), request_body=request_body,
                 response_status=step.status_code, response_body=text,
-                response_headers=_stored_headers(step), response_body_encoding=encoding))
+                response_headers=_stored_headers(step), response_body_encoding=encoding)
+            self._store((record.method, record.url, request_body), record)
+
+    def _store(self, request: Tuple[str, str, str], record: CassetteRecord) -> None:
+        """The first response of this session replaces what the cassette held, later ones follow it."""
+        with self._lock:
+            if request in self._recorded:
+                self.cassette.append(record)
+            else:
+                self._recorded.add(request)
+                self.cassette.put(record)
 
 
 def _request_content(request: Any) -> Any:

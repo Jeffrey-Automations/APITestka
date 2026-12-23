@@ -212,6 +212,24 @@ def test_a_retry_while_recording_is_sent_again_and_the_last_answer_stays(name, s
 
 
 @BACKENDS
+def test_a_polled_request_is_replayed_state_by_state(send, server, tape):
+    base, calls = server
+
+    def _poll(times):
+        return [send("get", f"{base}/count", timeout=30)["response_data"]["json"]["call"] for _ in range(times)]
+
+    with cassette_in_use(tape):
+        assert _poll(3) == [1, 2, 3]
+    with cassette_in_use(tape, "replay"):
+        assert _poll(5) == [1, 2, 3, 3, 3]
+    with cassette_in_use(tape, "record"):
+        assert _poll(1) == [4]
+    with cassette_in_use(tape):
+        assert _poll(2) == [4, 4]
+    assert len(calls) == 4
+
+
+@BACKENDS
 @pytest.mark.parametrize("named", [False, True])
 def test_an_uploaded_file_is_sent_whole_after_a_miss(send, named, server, tape, tmp_path):
     base, calls = server
