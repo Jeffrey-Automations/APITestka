@@ -82,7 +82,8 @@ def _read_options(options: Optional[Mapping[str, Any]]) -> GrpcOptions:
     try:
         return GrpcOptions(**(options or {}))
     except TypeError as error:
-        raise APITesterException(f"gRPC options take {sorted(option.name for option in fields(GrpcOptions))}") from error
+        names = sorted(option.name for option in fields(GrpcOptions))
+        raise APITesterException(f"gRPC options take {names}") from error
 
 
 def _read_metadata(metadata: Optional[Mapping[str, Any]]) -> List[Tuple[str, Any]]:
