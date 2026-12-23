@@ -742,25 +742,17 @@ pip install 'je_api_testka[gui]'
 python -m je_api_testka.gui.main_window
 ```
 
-A sidebar leads to one page per feature, with a console underneath:
+![Request page with a failed check](https://raw.githubusercontent.com/Jeffrey-Automations/APITestka/dev/docs/source/images/gui_request.png)
 
-- **Request**: method, URL, backend and environment in one bar. Params, headers, body, auth and options
-  sit next to the response (status, time, size, pretty-printed body, headers), with the request history
-  on the left. `{{name}}` placeholders take the active environment's values, and **Copy as action**
-  turns the request into executor JSON.
-- **Environments**: named variable sets; activate, import and export them.
-- **Executor**: run typed action JSON, a file or a folder.
-- **Records & Reports**: the test record as a table with details and failures, and HTML, JSON, XML,
-  JUnit, Markdown and Allure reports.
-- **Mock Servers**, **Contracts**, **OpenAPI** (inference, the test-as-spec check, test generation with
-  an AI backend), **Load Test** (LoadDensity), **Trends** (latency anomalies and the HTML report) and
-  **Tools** (JSON, XML, project scaffolding).
+- **Explore**: send a request with tables for params, headers, authorization and checks; any status is shown.
+  Paste a cURL command into the URL box to fill the page. Named environments fill `{{name}}` places.
+- **Test**: **Add to test** turns a request into an action. Check action files for mistakes, run them with tags,
+  parallel requests or a recording, and write reports with credentials masked.
+- **Import** OpenAPI, Postman, HAR and cURL; **mock** routes from a table and stop the server again.
+- **Look**: light and dark themes, English, 繁體中文, 简体中文 and 日本語, `Ctrl+Enter` for the main action.
 
-The window has light and dark themes (plain Qt style sheets; **Theme** follows the system by default) and
-four languages: English, 繁體中文, 简体中文 and 日本語. Switching the language keeps the request history,
-the environments and a running mock server. `je_api_testka.gui.main_widget.APITestkaWidget` is
-the embeddable widget, and PyBreeze embeds it. The logic behind the pages (`request_model`,
-`history_panel`, `env_manager_model`) has no Qt dependency.
+`je_api_testka.gui.main_widget.APITestkaWidget` is the embeddable widget, and PyBreeze embeds it. Requests,
+environments and records stay in memory; only theme, language and window size are remembered.
 
 ### Pluggable AI Backend
 

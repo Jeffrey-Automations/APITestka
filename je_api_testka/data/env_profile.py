@@ -33,12 +33,18 @@ class EnvProfile:
     source: Path
 
 
-def _is_env_reference(value: Any) -> bool:
+def is_env_reference(value: Any) -> bool:
+    """True for ``{"$env": "NAME"}``."""
     return isinstance(value, dict) and set(value) == {ENV_REFERENCE_KEY}
 
 
-def _profile_value(name: str, value: Any) -> Any:
-    if not _is_env_reference(value):
+def resolve_profile_value(name: str, value: Any) -> Any:
+    """
+    Return ``value``, or for a reference what the environment variable holds.
+
+    :raises APITesterException: naming ``name`` when that variable is not set.
+    """
+    if not is_env_reference(value):
         return value
     source = str(value[ENV_REFERENCE_KEY])
     if source not in os.environ:
@@ -53,8 +59,8 @@ def load_env_profile(file_path: str, store: Optional[VariableStore] = None) -> E
     raw = json.loads(target.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
         raise TypeError(f"env profile must be a JSON object, got {type(raw).__name__}")
-    values = {key: _profile_value(key, value) for key, value in raw.items()}
+    values = {key: resolve_profile_value(key, value) for key, value in raw.items()}
     for key, value in values.items():
         active_store.set(key, value)
-    shown = {key: REDACTED if _is_env_reference(raw[key]) else str(value) for key, value in values.items()}
+    shown = {key: REDACTED if is_env_reference(raw[key]) else str(value) for key, value in values.items()}
     return EnvProfile(name=target.stem, values=shown, source=target)

@@ -103,12 +103,16 @@ class FailureCount:
 
 
 def run_action_file(file: str, options: SuiteOptions | None = None) -> int:
-    """
-    Run the actions ``options`` select from one action file and return how many that were.
+    """:func:`run_action_document` for a file."""
+    return run_action_document(read_action_json(file), options)
 
-    The file's ``teardown`` actions run last, whatever happened, unless nothing was selected.
+
+def run_action_document(document: Any, options: SuiteOptions | None = None) -> int:
     """
-    document = read_action_json(file)
+    Run the actions ``options`` select from the content of an action file and return how many that were.
+
+    Its ``teardown`` actions run last, whatever happened, unless nothing was selected.
+    """
     actions, teardown = executor.settings.rules.extract(document), teardown_actions(document)
     count = None
     try:

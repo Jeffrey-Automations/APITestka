@@ -57,8 +57,8 @@ Features
    * - **MCP**
      - First-class Claude Code / MCP server exposing the framework as tools
    * - **GUI**
-     - Optional PySide6 GUI: a sidebar page per feature, request builder with history and
-       environments, light and dark themes, English / 繁中 / 简中 / 日本語, Swagger UI embed
+     - Optional PySide6 window: send requests, build, check and run action files, import, mock,
+       report; light and dark themes, English / 繁中 / 简中 / 日本語
    * - **Cross-Platform**
      - Windows, macOS, Linux. Python 3.11–3.14
 
@@ -82,6 +82,7 @@ Features
    doc/callback/callback_doc
    doc/executor/executor_doc
    doc/cli/cli_doc
+   doc/gui/gui_doc
    doc/integrations/integrations_doc
    doc/security_advanced/security_advanced_doc
    doc/socket_server/socket_server_doc

@@ -25,7 +25,7 @@ CLI, a TCP socket server, an MCP server, a pytest plugin and an optional PySide6
 | `je_api_testka/utils/assert_result/` | `check_result` with its paths (`response_path.py`) and `$` operators (`matchers.py`), JSON Schema and JSONPath checks, snapshots |
 | `je_api_testka/utils/generate_report/` | `report_records.py`: the one view of the test record every report writer uses, with credentials masked; HTML, JSON, XML, JUnit, Allure and Markdown reports; badge, run diff, trend store; per-endpoint latency history and anomaly detection (`latency_trends.py`, same SQLite file) and the HTML trend report (`trend_report.py`) |
 | `je_api_testka/utils/callback/` | `callback_executor` (je_action_core's callback executor): run a trigger command, then a callback; a failure is logged and returns `None` |
-| `je_api_testka/utils/mock_server/` | `flask_mock_server_instance` with dynamic, template, proxy, webhook and OpenAPI routes, plus fault injection; `WebSocketMockServer` (`websocket_mock.py`) and `GrpcStubServer` (`grpc_stub.py`) run in background threads; `protocol_mocks.py` keeps one of each for JSON actions; `mock_config.py` reads `apitestka mock --config` |
+| `je_api_testka/utils/mock_server/` | `flask_mock_server_instance` / `FlaskMockServer` (`start_mock_server` blocks; `start_in_background` and `stop` do not) with dynamic, template, proxy, webhook and OpenAPI routes, plus fault injection; `WebSocketMockServer` (`websocket_mock.py`) and `GrpcStubServer` (`grpc_stub.py`) run in background threads; `protocol_mocks.py` keeps one of each for JSON actions; `mock_config.py` reads `apitestka mock --config` |
 | `je_api_testka/utils/socket_server/` | `start_apitestka_socket_server`: je_action_core's TCP action server running `execute_action` (port 9939); with a secret it uses the core's `SecretHeaderRequestHandler` |
 | `je_api_testka/utils/package_manager/` | `package_manager` (je_action_core's, gate on): loads an installed package's members into the executor |
 | `je_api_testka/utils/project/` | `create_project_dir` scaffolding (keyword and executor templates) |
@@ -42,7 +42,7 @@ CLI, a TCP socket server, an MCP server, a pytest plugin and an optional PySide6
 | `je_api_testka/cli/` | Subcommand CLI (`apitestka`): import, REPL, scaffold, completion, terminal summary |
 | `je_api_testka/mcp_server/` | MCP stdio server and its tool catalogue |
 | `je_api_testka/pytest_plugin/` | pytest fixtures and the collection of `*.apitestka.json` files (`action_files.py`), registered through the `pytest11` entry point |
-| `je_api_testka/gui/` | Optional PySide6 GUI (`gui` extra): `main_widget.APITestkaWidget` (sidebar + one page per feature in `gui/pages/`, console), `main_window.APITestkaUI` (Language and Theme menus), `theme.py` (light/dark style sheets), `widgets.py` (shared helpers; `TaskThread` runs work on a daemon thread, so a page can be rebuilt or the window closed mid-task), Qt-free models (`request_model`, `history_panel`, `env_manager_model`), four language wrappers |
+| `je_api_testka/gui/` | Optional PySide6 GUI (`gui` extra). `main_widget.APITestkaWidget`: sidebar with grouped pages (`gui/pages/`), environment picker, log panel, shortcuts. `main_window.APITestkaUI`: View, Language and Theme menus, settings (theme, language, geometry only). Shared parts: `widgets.py` (`BasePage` with notice and `run_task`), `tables.py`, `theme.py`, `tasks.py` (`TaskThread` works on a daemon thread, so a page can be rebuilt or the window closed mid-task), `json_highlighter.py`. Qt-free models: `request_model`, `check_model`, `run_model`, `import_model`, `records_model`, `env_manager_model`, `history_panel`. Four languages with the same keys (`language_wrapper/`) |
 | `apitestka_driver/` | Prebuilt socket-server driver (script plus Windows and Linux binaries) |
 | `test/` | pytest suite with one `test_<area>/` per package. Shared fixtures are in `test/conftest.py`. The root `conftest.py` keeps source files out of collection |
 | `docs/source/` | Sphinx docs (`Eng/`, `Zh/`, `API/`) |
@@ -80,8 +80,9 @@ CLI, a TCP socket server, an MCP server, a pytest plugin and an optional PySide6
   one test (`--apitestka-env`, ini `apitestka_env`).
 - **GUI**: `je_api_testka.gui.main_window.APITestkaUI` (`python -m je_api_testka.gui.main_window`). The
   embeddable widget is `je_api_testka.gui.main_widget.APITestkaWidget`, constructed with no arguments (the
-  keyword-only `history` and `environments` models are optional; the window passes its own to every rebuild, so a
-  language switch keeps them); it applies no style sheet, so an embedding application keeps its own look.
+  keyword-only `history` and `environments` models are optional; the window passes its own to every rebuild and
+  carries the `Session` over, so a language switch keeps what was typed); it applies no style sheet, so an
+  embedding application keeps its own look. Requests, environments and records are never written to disk by it.
 - **Packaging**: `pyproject.toml` and `dev.toml` (`je_api_testka_dev`) declare the same console scripts,
   `pytest11` entry point and extras; `test/test_utils/test_dev_toml_parity.py` keeps them equal. Neither the
   wheel nor the sdist carries `test/`: package discovery never finds it, and `MANIFEST.in` prunes it from the

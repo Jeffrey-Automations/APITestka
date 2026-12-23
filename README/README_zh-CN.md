@@ -716,19 +716,16 @@ pip install 'je_api_testka[gui]'
 python -m je_api_testka.gui.main_window
 ```
 
-侧边栏通往各功能的页面,下方是控制台:
+![请求页，其中一项检查失败](https://raw.githubusercontent.com/Jeffrey-Automations/APITestka/dev/docs/source/images/gui_request.png)
 
-- **请求**:method、URL、后端与环境在同一行;参数、请求头、请求体、认证与选项放在响应(状态、耗时、大小、格式化后的
-  响应体、响应头)旁边,左侧是请求历史。`{{name}}` 占位符会套用启用中环境的值,**复制为 action** 会把请求转成 executor JSON。
-- **环境**:具名的变量组,可启用、导入与导出。
-- **执行器**:执行输入的 action JSON、文件或文件夹。
-- **记录与报告**:以表格展示测试记录与明细、失败列表,并生成 HTML、JSON、XML、JUnit、Markdown 与 Allure 报告。
-- **模拟服务器**、**契约**、**OpenAPI**(推导、测试即规格检查、用 AI 后端生成测试)、**负载测试**(LoadDensity)、
-  **趋势**(延迟异常与 HTML 报告)与 **工具**(JSON、XML、创建项目)。
+- **探索**：用表格填参数、标头、授权与检查后发送请求，任何状态码都会照原样显示。把 cURL 命令粘贴到网址栏会填好整页。
+  具名环境的变量会填入 `{{name}}`。
+- **测试**：**加入测试** 会把请求变成动作。可以先检查动作文件有没有错误，再按标签、并行数或录制文件运行，并写出已遮盖凭证的报告。
+- **导入** OpenAPI、Postman、HAR 与 cURL；用路由表启动 **模拟服务器**，也能再停止它。
+- **外观**：浅色与深色主题，English、繁體中文、简体中文与日本語，`Ctrl+Enter` 执行该页的主要动作。
 
-窗口有浅色与深色主题(纯 Qt style sheet;**主题** 默认跟随系统),以及 English、繁體中文、简体中文、日本語四种语言。
-切换语言会保留请求历史、环境与正在运行的模拟服务器。`je_api_testka.gui.main_widget.APITestkaWidget` 是可嵌入的 widget,PyBreeze 就是嵌入它。页面背后的逻辑
-(`request_model`、`history_panel`、`env_manager_model`)不依赖 Qt。
+`je_api_testka.gui.main_widget.APITestkaWidget` 是可嵌入的 widget，PyBreeze 就是嵌入它。请求、环境与记录只留在内存，
+会记住的只有主题、语言与窗口大小。
 
 ### 可插拔 AI 后端
 
