@@ -19,9 +19,11 @@ server for Claude, and more.
 ## Table of Contents
 
 - [Highlights](#highlights)
+- [Requirements](#requirements)
 - [Installation](#installation)
 - [Quick Start](#quick-start)
 - [Core Concepts](#core-concepts)
+  - [Shared Request Records](#shared-request-records)
 - [Feature Map](#feature-map)
   - [HTTP / Protocol Backends](#http--protocol-backends)
   - [Data Layer](#data-layer)
@@ -32,6 +34,7 @@ server for Claude, and more.
   - [Reports and Observability](#reports-and-observability)
   - [Integrations](#integrations)
   - [CLI / Developer Experience](#cli--developer-experience)
+  - [pytest Plugin](#pytest-plugin)
   - [Security Probes](#security-probes)
   - [OpenAPI Inference](#openapi-inference)
   - [Test-as-Spec Loop](#test-as-spec-loop)
@@ -72,6 +75,16 @@ server for Claude, and more.
 
 ---
 
+## Requirements
+
+- Python 3.11 or newer. CI tests 3.11, 3.12, 3.13 and 3.14 on Ubuntu, macOS and Windows.
+- Installed with the package: `requests`, `Flask`, `httpx`, `defusedxml` and
+  [ActionCore](https://github.com/Jeffrey-Automations/ActionCore) (`je_action_core`), which provides the
+  action executor.
+- Everything else is optional and comes with an extra (below).
+
+---
+
 ## Installation
 
 ```bash
@@ -82,8 +95,10 @@ Optional extras (install with `pip install 'je_api_testka[<extra>]'`):
 
 | Extra | Adds |
 |---|---|
-| `gui` | PySide6 GUI |
-| `websocket` | `websockets` for the WebSocket wrapper |
+| `gui` | PySide6 GUI (pins `PySide6==6.12.1`) |
+| `websocket` | `websockets` for the WebSocket wrapper and the WebSocket mock |
+| `grpc` | `grpcio` for the gRPC stub server |
+| `ai` | `anthropic` for `AnthropicAIBackend` |
 | `schema` | `jsonschema` and `jsonpath-ng` for advanced assertions |
 | `security` | `pyjwt` and `botocore` for JWT / AWS SigV4 helpers |
 | `otel` | `opentelemetry-api` / `opentelemetry-sdk` for tracing hooks |
@@ -146,15 +161,14 @@ apitestka run smoke.json
 - **Optional dependencies** — heavyweight features (WebSockets, JSON Schema, JWT, MCP)
   live behind extras and raise a friendly error if you call them without installing.
 
----
-
 ### Shared Request Records
 
 Invalid methods, URLs and options remain legacy configuration failures and produce no canonical executed-request record. Response evidence is retained before metadata conversion; wrapped TLS causes retain the TLS failure kind.
 
 Canonical end times use the start timestamp plus monotonic elapsed time, so wall clock corrections cannot reverse the interval. Runner/configuration failures are distinct from connection and other transport errors.
 
-With ActionCore request-context support, HTTP wrappers can also capture RequestRecord v1 in an explicit run scope. Native responses and legacy reports keep their existing formats. HTTP and assertion failures retain the actual status; transport failures use null for unknown measurements. Successful calls with `record_request_info=False` are excluded; failures remain recorded. Bodies and headers are omitted by default. `from_legacy_record(..., capture_payload=True)` enables payload import and masks sensitive headers. Each context has independent records; `clean_record()` only clears the legacy singleton.
+This needs an ActionCore release that ships `je_action_core.request_context`; without it, importing
+`RunContext` raises a `RuntimeError`. With it, HTTP wrappers can also capture RequestRecord v1 in an explicit run scope. Native responses and legacy reports keep their existing formats. HTTP and assertion failures retain the actual status; transport failures use null for unknown measurements. Successful calls with `record_request_info=False` are excluded; failures remain recorded. Bodies and headers are omitted by default. `from_legacy_record(..., capture_payload=True)` enables payload import and masks sensitive headers. Each context has independent records; `clean_record()` only clears the legacy singleton.
 
 ```python
 from je_api_testka import test_api_method_requests
@@ -165,6 +179,8 @@ with use_run_context(run):
     test_api_method_requests("get", "http://localhost:8091/get")
 records_json = run.to_json()
 ```
+
+---
 
 ## Feature Map
 
@@ -442,6 +458,26 @@ apitestka spec check openapi.json --run tests/ --min-coverage 0.8               
 
 `python -m je_api_testka -e/-d/--execute_str` and `apitestka run` exit with status 1 when an action raised or a request was recorded as failed; the remaining actions still run first. Under [TestPioneer](https://github.com/Jeffrey-Automations/TestPioneer), which sets `TEST_PIONEER_ARTIFACT_DIR`, a report asked for under a relative name (HTML, JSON, XML, JUnit, Markdown, Allure, badge) is written below that directory, so the workflow needs no `artifacts:` entry for it.
 
+### pytest Plugin
+
+Installing the package registers a pytest plugin (entry point `pytest11` → `je_api_testka.pytest_plugin.plugin`)
+with three fixtures:
+
+| Fixture | What it gives the test |
+|---|---|
+| `apitestka_record` | The global `test_record_instance`, cleared after the test |
+| `apitestka_clean_record` | Clears the global record before and after the test |
+| `apitestka_mock_server` | A fresh `FlaskMockServer` on `127.0.0.1` in a background thread; it takes its port from `unused_tcp_port_factory`, so it needs `pytest-asyncio` |
+
+```python
+from je_api_testka import test_api_method_requests
+
+
+def test_health(apitestka_record):
+    test_api_method_requests("get", "https://httpbin.org/get", result_check_dict={"status_code": 200})
+    assert not apitestka_record.error_record_list
+```
+
 ### Security Probes
 
 ```python
@@ -636,7 +672,7 @@ pip install 'je_api_testka[mcp]'
 apitestka-mcp        # or: apitestka mcp / python -m je_api_testka.mcp_server
 ```
 
-Claude Code config (`~/.claude/mcp.json`):
+Claude Code project config (`.mcp.json` in the project root), or `claude mcp add apitestka -- apitestka-mcp`:
 
 ```json
 {
