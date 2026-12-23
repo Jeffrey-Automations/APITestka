@@ -37,6 +37,8 @@ Tools exposed
 
    * - Tool
      - Purpose
+   * - ``apitestka_validate_actions``
+     - Find the mistakes in an action list without sending anything
    * - ``apitestka_run_action``
      - Execute an executor action list
    * - ``apitestka_test_api``

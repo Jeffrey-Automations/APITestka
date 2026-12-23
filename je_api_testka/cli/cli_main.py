@@ -3,6 +3,7 @@ Subcommand-style CLI for APITestka.
 
 Subcommands:
     run         Execute an action JSON file or directory.
+    validate    Find the mistakes in action files without running them.
     create      Scaffold a new project.
     mock        Start the bundled Flask mock server.
     import      Convert OpenAPI/Postman documents into action JSON.
@@ -34,6 +35,7 @@ from je_api_testka.cli.load_cli import configure_load_parser
 from je_api_testka.cli.run_cli import configure_run_parser
 from je_api_testka.cli.spec_cli import configure_spec_parser
 from je_api_testka.cli.trend_cli import configure_trend_parser
+from je_api_testka.cli.validate_cli import configure_validate_parser
 from je_api_testka.contract.commands import read_openapi
 from je_api_testka.spec.openapi_export import build_openapi
 from je_api_testka.spec.records_to_openapi import DEFAULT_SPEC_TITLE, DEFAULT_SPEC_VERSION
@@ -173,6 +175,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     configure_run_parser(sub.add_parser("run", help="Execute action JSON file or directory"))
+
+    configure_validate_parser(sub.add_parser("validate", help="Find mistakes in action files without running them"))
 
     create_parser = sub.add_parser("create", help="Scaffold a project directory")
     create_parser.add_argument("path", help="Target directory for the new project")

@@ -35,6 +35,8 @@ MCP-compatible client)能直接把這個框架當成 tool 使用。實作站在 
 
    * - Tool
      - 用途
+   * - ``apitestka_validate_actions``
+     - 不送出任何請求就找出 action list 的錯誤
    * - ``apitestka_run_action``
      - 執行 executor action list
    * - ``apitestka_test_api``

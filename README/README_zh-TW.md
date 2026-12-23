@@ -548,6 +548,8 @@ apitestka run tests/ --tag smoke --parallel 8                     # 挑選 actio
 apitestka run tests/ --report junit:junit.xml --report html:run   # html、json、xml、junit、markdown 或 allure
 apitestka run tests/ --report html:run --show-secrets             # 報告預設遮罩憑證,加這個選項才顯示
 apitestka run tests/ --allow-package my_helpers                   # 見核心概念的套件閘門
+apitestka validate tests/ --env envs/dev.json                     # 不送出任何請求就找出錯誤
+apitestka validate --schema -o apitestka.schema.json              # 讓編輯器補齊命令與選項
 apitestka create my_project
 apitestka mock --port 9000
 apitestka import openapi.json out.json --base-url '{{base}}'    # 含範例參數、內容與預期狀態碼
@@ -766,10 +768,11 @@ APITESTKA_AI_BACKEND=anthropic apitestka mcp            # any entry point, no co
 ## Claude 用的 MCP Server
 
 APITestka 內建 [MCP](https://modelcontextprotocol.io/) server,讓 Claude 等
-MCP-compatible client 可以直接驅動本框架。共曝露十一個工具:
+MCP-compatible client 可以直接驅動本框架。共曝露十二個工具:
 
 | Tool | 用途 |
 |---|---|
+| `apitestka_validate_actions` | 不送出任何請求就找出 action list 的錯誤 |
 | `apitestka_run_action` | 執行 action list |
 | `apitestka_test_api` | 一次性 HTTP 請求(走 `requests` 後端) |
 | `apitestka_curl_to_action` | cURL → action JSON |

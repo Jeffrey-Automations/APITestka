@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261223-13 | 2026-12-23 | apitestka validate: check action files without running them | #feature #cli #executor #mcp | [2026-12](2026-12.md) |
 | U-20261223-12 | 2026-12-23 | Teardown actions, and cassettes that keep every response | #feature #executor #connection | [2026-12](2026-12.md) |
 | U-20261223-11 | 2026-12-23 | SSE and WebSocket calls can be checked | #feature #protocols #fix | [2026-12](2026-12.md) |
 | U-20261223-10 | 2026-12-23 | Reports mask credentials and take every protocol | #feature #security #reports #fix | [2026-12](2026-12.md) |
@@ -139,7 +140,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | File | Period | Entries |
 |---|---|---:|
-| [2026-12.md](2026-12.md) | 2026-12 | 11 |
+| [2026-12.md](2026-12.md) | 2026-12 | 12 |
 | [2026-11.md](2026-11.md) | 2026-11 | 2 |
 | [2026-10.md](2026-10.md) | 2026-10 | 40 |
 | [2026-09.md](2026-09.md) | 2026-09 | 23 |

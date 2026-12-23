@@ -153,6 +153,38 @@ Each failure is printed to stderr. The exit status is 0 when everything passed, 
 report could not be written, and 2 when there was nothing to run: a missing path, a profile that cannot be
 loaded, or a tag no action has.
 
+Checking action files
+---------------------
+
+``apitestka validate`` finds the mistakes in action files without sending anything:
+
+.. code-block:: bash
+
+   apitestka validate tests/ --env envs/dev.json --var user=ann
+   apitestka validate tests/login.json --json      # for a tool
+   apitestka validate tests/ --strict              # fail on warnings too
+
+.. code-block:: text
+
+   tests/login.json: api_testka[2]: AT_test_api_method has no option 'result_check_dit', did you mean result_check_dict?
+   tests/login.json: api_testka[3]: the variable tokn is not set before this action, did you mean token?
+
+It checks command and option names, required options, HTTP methods, URLs, ``extract``, ``retry``, the operators in
+``result_check_dict``, ``id`` and ``depends_on``, and that every variable is set by something that runs before it. The
+files of a directory are checked in the order they run, and variables carry over. ``--env`` and ``--var`` take what the
+run will get; only the names count, so the secrets a profile refers to need not be there.
+
+What depends on Python code it cannot see, such as a command from a package, is a warning. The exit status is 0
+without errors, 1 with errors and 2 when there was nothing to check. In Python, ``check_document`` from
+``je_api_testka.validation`` also knows the commands you have added.
+
+``apitestka validate --schema -o apitestka.schema.json`` writes a JSON Schema with which an editor completes commands
+and options. In VS Code:
+
+.. code-block:: json
+
+   {"json.schemas": [{"fileMatch": ["*.apitestka.json"], "url": "./apitestka.schema.json"}]}
+
 Inferring an OpenAPI document
 -----------------------------
 

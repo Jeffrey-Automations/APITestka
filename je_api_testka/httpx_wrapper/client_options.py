@@ -16,8 +16,8 @@ from typing import Any, Dict, Mapping, Optional, Tuple
 import httpx
 
 #: Options an httpx client takes and a request does not.
-_CLIENT_ONLY = ("http1", "http2", "proxy", "mounts", "limits", "trust_env", "transport", "max_redirects",
-                "event_hooks", "base_url", "default_encoding", "cookies")
+CLIENT_ONLY_OPTIONS = ("http1", "http2", "proxy", "mounts", "limits", "trust_env", "transport", "max_redirects",
+                       "event_hooks", "base_url", "default_encoding", "cookies")
 _SCHEME_END: str = "://"
 
 Verify = bool | str | ssl.SSLContext
@@ -61,7 +61,7 @@ def split_options(options: Mapping[str, Any], verify: Verify, transport_class: t
     """
     remaining = dict(options)
     context = tls_context(verify, remaining.pop("cert", None))
-    client = {name: remaining.pop(name) for name in _CLIENT_ONLY if name in remaining}
+    client = {name: remaining.pop(name) for name in CLIENT_ONLY_OPTIONS if name in remaining}
     client["verify"] = context
     proxies = remaining.pop("proxies", None)
     if proxies:

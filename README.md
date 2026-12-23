@@ -567,6 +567,8 @@ apitestka run tests/ --tag smoke --parallel 8                     # a selection,
 apitestka run tests/ --report junit:junit.xml --report html:run   # html, json, xml, junit, markdown or allure
 apitestka run tests/ --report html:run --show-secrets             # reports mask credentials unless told otherwise
 apitestka run tests/ --allow-package my_helpers                   # see Package gate under Core Concepts
+apitestka validate tests/ --env envs/dev.json                     # find mistakes without sending anything
+apitestka validate --schema -o apitestka.schema.json              # command and option completion in your editor
 apitestka create my_project
 apitestka mock --port 9000
 apitestka import openapi.json out.json --base-url '{{base}}'    # example parameters and body, expected status
@@ -804,6 +806,7 @@ MCP-compatible client) can drive the framework. Eleven tools are exposed:
 
 | Tool | Purpose |
 |---|---|
+| `apitestka_validate_actions` | Find mistakes in an action list without sending anything |
 | `apitestka_run_action` | Execute an action list |
 | `apitestka_test_api` | One-shot HTTP request via `requests` backend |
 | `apitestka_curl_to_action` | cURL → action JSON |

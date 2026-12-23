@@ -14,7 +14,7 @@ tests dispatch tools without spinning up the actual MCP transport.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any, Callable, Dict, List
 
 from je_api_testka.contract.commands import read_openapi
@@ -32,6 +32,8 @@ from je_api_testka.utils.executor.request_action import build_request_action
 from je_api_testka.utils.generate_report.markdown_report import render_markdown
 from je_api_testka.utils.generate_report.report_records import shown_in_report
 from je_api_testka.utils.test_record.test_record_class import test_record_instance
+from je_api_testka.validation import check_document
+from je_api_testka.validation.value_checks import ERROR
 
 
 @dataclass
@@ -50,6 +52,11 @@ def _handle_run_action(arguments: Dict[str, Any]) -> Any:
         raise APITesterException("'actions' must be a non-empty list")
     record = execute_action(actions)
     return {key: _jsonable(value) for key, value in record.items()}
+
+
+def _handle_validate_actions(arguments: Dict[str, Any]) -> dict:
+    problems = check_document(arguments["actions"], arguments.get("variables") or ())
+    return {"ok": not any(problem.level == ERROR for problem in problems), "problems": [asdict(p) for p in problems]}
 
 
 def _handle_test_api(arguments: Dict[str, Any]) -> Any:
@@ -155,6 +162,21 @@ APITESTKA_TOOLS: List[MCPToolSpec] = [
             "required": ["actions"],
         },
         handler=_handle_run_action,
+    ),
+    MCPToolSpec(
+        name="apitestka_validate_actions",
+        description="Find the mistakes in an APITestka action list without sending anything. Use it before a run.",
+        input_schema={
+            "type": "object",
+            "properties": {
+                "actions": {"type": ["array", "object"],
+                            "description": "A list of actions, or an object with api_testka and teardown lists."},
+                "variables": {"type": "array", "items": {"type": "string"},
+                              "description": "Names of variables that will be set before the run."},
+            },
+            "required": ["actions"],
+        },
+        handler=_handle_validate_actions,
     ),
     MCPToolSpec(
         name="apitestka_test_api",

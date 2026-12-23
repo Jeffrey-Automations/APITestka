@@ -149,6 +149,36 @@ TestPioneer 啟動 runner 時會把 ``TEST_PIONEER_ARTIFACT_DIR`` 設為該次�
 每筆失敗都會印到 stderr。全部通過時結束狀態是 0；有失敗或報告寫不出來時是 1；沒有東西可執行時是 2，
 也就是路徑不存在、設定檔無法載入，或沒有動作具有該標籤。
 
+檢查動作檔
+----------
+
+``apitestka validate`` 不送出任何請求就能找出動作檔的錯誤：
+
+.. code-block:: bash
+
+   apitestka validate tests/ --env envs/dev.json --var user=ann
+   apitestka validate tests/login.json --json      # 給其他工具讀取
+   apitestka validate tests/ --strict              # 有警告也算失敗
+
+.. code-block:: text
+
+   tests/login.json: api_testka[2]: AT_test_api_method has no option 'result_check_dit', did you mean result_check_dict?
+   tests/login.json: api_testka[3]: the variable tokn is not set before this action, did you mean token?
+
+檢查的項目有：命令與選項名稱、必要選項、HTTP 方法、URL、``extract``、``retry``、``result_check_dict`` 的運算子、
+``id`` 與 ``depends_on``，以及每個變數在使用之前是否已由先執行的動作設定。目錄裡的檔案依執行順序檢查，變數會延續到
+下一個檔案。``--env`` 與 ``--var`` 給的是執行時會有的變數；只看名稱，所以設定檔引用的機密不必存在。
+
+取決於它看不到的 Python 程式的項目（例如來自套件的命令）只會是警告。沒有錯誤時結束碼是 0，有錯誤是 1，沒有東西可檢查是
+2。在 Python 裡可以用 ``je_api_testka.validation`` 的 ``check_document``，它也認得你自己加入的命令。
+
+``apitestka validate --schema -o apitestka.schema.json`` 會寫出 JSON Schema，讓編輯器補齊命令與選項。以 VS Code
+為例：
+
+.. code-block:: json
+
+   {"json.schemas": [{"fileMatch": ["*.apitestka.json"], "url": "./apitestka.schema.json"}]}
+
 反推 OpenAPI 文件
 ----------------------
 
