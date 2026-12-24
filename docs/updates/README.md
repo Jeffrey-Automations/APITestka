@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261224-01 | 2026-12-24 | A missing macOS runner no longer stops the dev release | #ci #release #done | [2026-12](2026-12.md) |
 | U-20261223-19 | 2026-12-23 | Reports mask short credentials that a server sends back | #fix #security #report #done | [2026-12](2026-12.md) |
 | U-20261223-18 | 2026-12-23 | Folders run in a fixed order, and basic authorization works from JSON | #fix #cli #http #integrations #done | [2026-12](2026-12.md) |
 | U-20261223-17 | 2026-12-23 | Documentation and READMEs rebuilt, and checked against the code | #docs #readme #api #done | [2026-12](2026-12.md) |
@@ -147,7 +148,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | File | Period | Entries |
 |---|---|---:|
-| [2026-12.md](2026-12.md) | 2026-12 | 18 |
+| [2026-12.md](2026-12.md) | 2026-12 | 20 |
 | [2026-11.md](2026-11.md) | 2026-11 | 2 |
 | [2026-10.md](2026-10.md) | 2026-10 | 40 |
 | [2026-09.md](2026-09.md) | 2026-09 | 23 |

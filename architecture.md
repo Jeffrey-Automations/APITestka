@@ -91,8 +91,9 @@ CLI, a TCP socket server, an MCP server, a pytest plugin and an optional PySide6
 - **PyPI packages**: `je_api_testka` (stable) and `je_api_testka_dev` (dev channel), both published by CI.
   - Stable: a push to `main` runs `publish.yml`, which bumps `pyproject.toml`, uploads, tags and creates the
     GitHub release.
-  - Dev: the `publish-dev` job of `ci.yml` runs after the `test` matrix on a push to `dev` (never for `main`, a
-    pull request or the schedule), builds from `dev.toml` and uploads when the commit is still the tip of `dev`
+  - Dev: the `publish-dev` job of `ci.yml` runs after the `test` and `test-macos` jobs on a push to `dev` (never for
+    `main`, a pull request or the schedule). Linux and Windows must pass and macOS must not fail; a macOS job that
+    GitHub cancelled because no runner was free does not stop it. It builds from `dev.toml` and uploads when the commit is still the tip of `dev`
     and the wheel differs from the newest published one. `scripts/dev_release.py` takes the version from PyPI
     (newest release plus one patch), so nothing is committed back.
   - Both jobs hold the PyPI token and install only `.github/requirements/publish.txt`: `build`, `twine` and

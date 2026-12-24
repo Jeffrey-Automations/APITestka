@@ -17,7 +17,7 @@ QT_PACKAGES = ("libegl1", "libgl1", "libx11-6", "libxkbcommon0", "libfontconfig1
 
 def _steps() -> list:
     text = CI_WORKFLOW.read_text(encoding="utf-8")
-    return re.split(r"\n      - ", text.split("\n    steps:\n", 1)[1])
+    return re.split(r"\n      - ", text.split("\n    steps: &test-steps\n", 1)[1])
 
 
 def _step(name: str) -> str:

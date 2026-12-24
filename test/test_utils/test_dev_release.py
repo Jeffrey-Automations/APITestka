@@ -143,8 +143,24 @@ def _publish_job() -> str:
 def test_the_workflow_publishes_only_a_tested_push_to_dev():
     # ci.yml also runs for main, pull requests and the schedule; only the condition keeps those out.
     job = _publish_job()
-    assert "needs: [test]" in job
-    assert "if: github.event_name == 'push' && github.ref == 'refs/heads/dev'" in job
+    assert "needs: [test, test-macos]" in job
+    assert "&& github.event_name == 'push' && github.ref == 'refs/heads/dev'" in job
+
+
+def test_a_missing_macos_runner_does_not_stop_the_dev_release_but_a_failure_does():
+    # GitHub cancels a macOS job that gets no runner within 15 minutes. Without a status function in the
+    # condition, that cancelled job would skip the release.
+    job = _publish_job()
+    assert "!cancelled() && !failure()" in job
+    assert "needs.test.result == 'success' && needs.test-macos.result != 'failure'" in job
+
+
+def test_macos_runs_the_same_steps_as_linux_and_windows():
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert text.count("steps: &test-steps") == 1
+    macos = re.search(r"^  test-macos:$(.*?)^  publish-dev:$", text, re.DOTALL | re.MULTILINE).group(1)
+    assert "runs-on: macos-latest" in macos
+    assert "steps: *test-steps" in macos
 
 
 def test_the_workflow_uploads_only_a_changed_build_and_keeps_no_credentials():
