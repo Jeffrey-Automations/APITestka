@@ -61,11 +61,28 @@ def test_what_is_not_a_secret_is_kept_as_it_is(value):
     assert mask_secrets(value) == value
 
 
+@pytest.mark.parametrize("credential", ["Bearer tok-123456", "bearer 0f3a", "Basic YW5uOnNlY3JldA==",
+                                        "Bearer " + "abcDEF" * 4])
+def test_a_credential_is_known_by_its_scheme_under_any_name(credential):
+    scheme, value = credential.split(" ")
+    for text in (credential, json.dumps({"auth": credential, "id": 1}), f"sent {credential}, got 401"):
+        masked = mask_secrets(text)
+        assert value not in masked
+        assert f"{scheme} {REDACTED}" in masked
+
+
+@pytest.mark.parametrize("text", ["Basic plan", "basic auth", "Basic 2.0", "bearer bonds", "Bearer token",
+                                  "a basic Pythonic way"])
+def test_prose_after_a_scheme_name_is_kept(text):
+    assert mask_secrets({"note": text}) == {"note": text}
+
+
 def test_a_number_is_masked_under_a_password():
     assert mask_secrets({"password": 123456}) == {"password": REDACTED}
 
 
-@pytest.mark.parametrize("text", ["a" * 2_000_000, "token" * 200_000, "<" * 500_000, '"token' * 100_000])
+@pytest.mark.parametrize("text", ["a" * 2_000_000, "token" * 200_000, "<" * 500_000, '"token' * 100_000,
+                                  "Basic " + "YW5u" * 500_000, "bearer " * 300_000])
 def test_a_large_body_is_masked_quickly(text):
     started = time.perf_counter()
     mask_secrets(text)

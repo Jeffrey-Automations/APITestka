@@ -60,8 +60,8 @@
 ----
 
 所有報告都會遮罩名稱像憑證的內容（``password``、``access_token``、``client_secret``、``X-Api-Key``、``Authorization`` 等），範圍包括標頭、
-URL，以及 JSON、表單、XML 或純文字內容，還有所有 cookie 的值。使用其他名稱的機密，或寫在 URL 路徑裡的機密，看起來與一般資料無異，
-因此仍會顯示，所以分享報告之前請先看過。
+URL，以及 JSON、表單、XML 或純文字內容，還有所有 cookie 的值。``Bearer`` 或 ``Basic`` 後面的 token 或帳號密碼，不論出現在哪裡都會遮罩。
+其他名稱的機密，或寫在 URL 路徑裡的機密，看起來與一般資料無異，因此仍會顯示，所以分享報告之前請先看過。
 
 .. code-block:: python
 

@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261223-19 | 2026-12-23 | Reports mask short credentials that a server sends back | #fix #security #report #done | [2026-12](2026-12.md) |
 | U-20261223-18 | 2026-12-23 | Folders run in a fixed order, and basic authorization works from JSON | #fix #cli #http #integrations #done | [2026-12](2026-12.md) |
 | U-20261223-17 | 2026-12-23 | Documentation and READMEs rebuilt, and checked against the code | #docs #readme #api #done | [2026-12](2026-12.md) |
 | U-20261223-16 | 2026-12-23 | What the docs promised about pytest, the REPL and summary now holds | #fix #cli #pytest #done | [2026-12](2026-12.md) |

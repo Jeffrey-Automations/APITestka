@@ -12,6 +12,7 @@ a credential's name in them (``password``, ``access_token``, ``X-Api-Key``) and 
 """
 from __future__ import annotations
 
+import base64
 import json
 import re
 from typing import Any, Iterable, List, Mapping
@@ -31,8 +32,10 @@ _SENSITIVE_NAME = rf"{_SENSITIVE_WORD}[\w.\-]{{0,64}}"
 _QUERY_VALUE = re.compile(rf"(?i)({_SENSITIVE_NAME}=)[^&\s'\"<>)]+")
 _USER_INFO = re.compile(r"(://[^/\s:@'\"]*:)[^/\s@'\"]+(@)")
 _AUTH_SCHEME = re.compile(r"(?i)\b(bearer|basic)\s+[\w\-.~+/=]+")
-# In a body "basic" is also a word of prose, so only what is long enough for a token counts.
-_LONG_AUTH_SCHEME = re.compile(r"(?i)\b(bearer|basic)\s+[\w\-.~+/=]{20,}")
+# In a body "basic" and "bearer" are also words of prose, so _mask_auth_value looks at what follows them.
+_BODY_AUTH_SCHEME = re.compile(r"(?i)\b(bearer|basic)\s+([\w\-.~+/=]+)")
+_TOKEN_LENGTH: int = 20
+_DIGIT = re.compile(r"\d")
 _NAMED = re.compile(_SENSITIVE_WORD, re.IGNORECASE)
 _COUNTS_TOKENS = re.compile(r"(?i)token")
 # "password": "x" in JSON, in JSON inside a JSON string (\"password\": \"x\") and in a Python repr.
@@ -71,6 +74,21 @@ def _hidden(name: str, value: Any) -> Any:
     return REDACTED
 
 
+def _is_name_and_password(value: str) -> bool:
+    """Whether ``value`` is what basic authorization sends: ``name:password`` in base64."""
+    try:
+        return ":" in base64.b64decode(value, validate=True).decode("utf-8")
+    except ValueError:  # not base64, or not text
+        return False
+
+
+def _mask_auth_value(match: re.Match[str]) -> str:
+    """Mask a credential after ``Bearer`` or ``Basic`` and keep a word of prose."""
+    scheme, value = match.groups()
+    is_short_credential = _DIGIT.search(value) if scheme.lower() == "bearer" else _is_name_and_password(value)
+    return f"{scheme} {REDACTED}" if len(value) >= _TOKEN_LENGTH or is_short_credential else match.group(0)
+
+
 def _mask_text(text: str) -> str:
     """JSON text is masked as the value it holds and keeps its spelling when nothing in it is secret."""
     if text.lstrip()[:1] in ("{", "["):
@@ -85,7 +103,7 @@ def _mask_text(text: str) -> str:
             return text if masked == value else json.dumps(masked, ensure_ascii=False)
     for pattern, replacement in ((_USER_INFO, rf"\1{REDACTED}\2"), (_CHECKED_VALUE, rf"\1 {REDACTED}"),
                                  (_QUOTED_VALUE, rf"\1{REDACTED}"), (_ELEMENT_VALUE, rf"\1{REDACTED}"),
-                                 (_QUERY_VALUE, rf"\1{REDACTED}"), (_LONG_AUTH_SCHEME, rf"\1 {REDACTED}")):
+                                 (_QUERY_VALUE, rf"\1{REDACTED}"), (_BODY_AUTH_SCHEME, _mask_auth_value)):
         text = pattern.sub(replacement, text)
     return text
 
