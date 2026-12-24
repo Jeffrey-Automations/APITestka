@@ -18,10 +18,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
         python-version: ["3.11", "3.12", "3.13", "3.14"]
 
-    steps:
+    steps: &test-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
@@ -54,14 +54,31 @@ jobs:
           APITESTKA_REQUIRE_QT: "1"
         run: python -m pytest test/ -v
 
+  # The same steps on macOS, apart from the jobs above so that publish-dev can tell them apart: GitHub cancels a
+  # macOS job after 15 minutes without a free runner, which says nothing about the code.
+  test-macos:
+    name: test (macos-latest, ${{ matrix.python-version }})
+    runs-on: macos-latest
+    timeout-minutes: 15  # about 3x the slowest recent run, at least 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+    steps: *test-steps
+
   publish-dev:
     # The dev channel. A push to dev that passes the tests is built from dev.toml and uploaded when
     # it is still the tip of dev and ships something the newest je_api_testka_dev does not.
     # scripts/dev_release.py picks the version from PyPI, so nothing is committed back.
     # This workflow also runs for main, pull requests and the schedule: the condition keeps those out.
     name: Publish je_api_testka_dev to PyPI
-    needs: [test]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    # Linux and Windows must pass. macOS must not fail, but a macOS job that never got a runner does not stop the
+    # release: the wheel is pure Python. !cancelled() still stops it when somebody cancels the run.
+    needs: [test, test-macos]
+    if: >-
+      !cancelled() && !failure()
+      && needs.test.result == 'success' && needs.test-macos.result != 'failure'
+      && github.event_name == 'push' && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     timeout-minutes: 15  # about 3x the slowest recent run, at least 15
     concurrency:
