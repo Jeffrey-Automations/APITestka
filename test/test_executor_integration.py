@@ -20,11 +20,14 @@ EXPECTED_NEW_COMMANDS = (
     "AT_set_variable", "AT_get_variable", "AT_clear_variables",
     "AT_extract_and_store", "AT_render_template",
     "AT_fake_uuid", "AT_fake_email", "AT_fake_word",
-    "AT_load_env_profile",
+    "AT_load_env_profile", "AT_for_each_row",
     # Diff / SLA
     "AT_diff_payloads", "AT_diff_openapi_specs", "AT_assert_sla",
     # Cassette
     "AT_cassette_lookup", "AT_cassette_record",
+    "AT_use_cassette", "AT_stop_cassette", "AT_fetch_oauth2_token", "AT_test_api_method_grpc",
+    "AT_set_dns_override", "AT_clear_dns_override",
+    "AT_enable_tracing", "AT_disable_tracing",
     # Reports
     "AT_render_markdown", "AT_generate_markdown_report",
     "AT_diff_runs", "AT_generate_badge",

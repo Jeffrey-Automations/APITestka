@@ -42,3 +42,9 @@ def test_extract_and_store_writes_global():
     extract_and_store({"token": "abc"}, "token", "my_token")
     assert variable_store.get("my_token") == "abc"
     variable_store.clear()
+
+
+def test_extract_and_store_of_a_missing_path_undefines_the_variable():
+    variable_store.set("my_token", "old")
+    assert extract_and_store({"a": 1}, "token", "my_token") is None
+    assert "my_token" not in variable_store.snapshot()

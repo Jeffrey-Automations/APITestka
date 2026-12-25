@@ -1,122 +1,158 @@
-=============
-命令列介面
-=============
-
-APITestka 提供完整的 CLI 介面，支援 CI/CD 整合。
-
-命令
-----
-
-執行單一 JSON 動作檔案：
+======
+命令列
+======
 
 .. code-block:: bash
 
-   python -m je_api_testka -e test_actions.json
-
-執行目錄中所有 JSON 檔案：
-
-.. code-block:: bash
-
-   python -m je_api_testka -d path/to/json_dir
-
-直接執行 JSON 字串：
-
-.. code-block:: bash
-
-   python -m je_api_testka --execute_str '[["AT_test_api_method", {"http_method": "get", "test_url": "http://httpbin.org/get"}]]'
-
-建立新專案（含範本）：
-
-.. code-block:: bash
-
-   python -m je_api_testka -c MyProject
-
-CLI 參數
---------
+   apitestka --help
+   apitestka run --help
 
 .. list-table::
    :header-rows: 1
-   :widths: 30 70
+   :widths: 44 56
 
-   * - 參數
-     - 說明
-   * - ``-e``, ``--execute_file``
-     - 執行單一 JSON 動作檔案
-   * - ``-d``, ``--execute_dir``
-     - 執行目錄中所有 JSON 檔案
-   * - ``--execute_str``
-     - 直接執行 JSON 字串
-   * - ``-c``, ``--create_project``
-     - 建立專案目錄及範本檔案
+   * - 命令
+     - 作用
+   * - ``apitestka run PATH``
+     - 執行一個動作檔，或資料夾底下的每個 JSON 檔
+   * - ``apitestka validate PATH...``
+     - 不送出任何請求，找出動作檔的錯誤
+   * - ``apitestka import INPUT OUTPUT``
+     - 把 OpenAPI 文件或 Postman collection 轉成動作檔，見\ :doc:`匯入 <../importing/importing_doc>`
+   * - ``apitestka scaffold URL OUTPUT``
+     - 為一個 URL 寫出第一個動作檔；``--method`` 指定方法
+   * - ``apitestka create PATH``
+     - 寫出含有範例的\ :doc:`專案資料夾 <../project/project_doc>`
+   * - ``apitestka mock``
+     - 啟動\ :doc:`模擬伺服器 <../mock_server/mock_server_doc>`：``--host``、``--port``、``--config``
+   * - ``apitestka summary NAME``
+     - 印出以 ``--report json:NAME`` 寫出的報告的筆數與最近的失敗
+   * - ``apitestka openapi``
+     - 用錄到的請求描述出 OpenAPI，見\ :doc:`OpenAPI 與測試 <../spec_loop/spec_loop_doc>`
+   * - ``apitestka spec check SPEC``
+     - 比對 OpenAPI 文件與測試
+   * - ``apitestka generate-tests SPEC``
+     - 為文件的每個 operation 寫出動作，見 :doc:`AI 後端 <../ai/ai_doc>`
+   * - ``apitestka contract record``、``verify``、``compare``
+     - :doc:`消費者契約 <../contract/contract_doc>`
+   * - ``apitestka trend record``、``check``、``report``
+     - 多次執行的回應時間，見\ :doc:`報告 <../report/report_doc>`
+   * - ``apitestka load convert``、``run``
+     - 以 LoadDensity 進行\ :doc:`負載測試 <../integrations/integrations_doc>`
+   * - ``apitestka profile check``、``functional``、``load``、``synthetic``
+     - 把同一個檔案當成\ :doc:`功能測試、負載測試或監控 <../integrations/integrations_doc>`\ 執行，或只檢查它
+   * - ``apitestka repl``
+     - 輸入動作並看到結果，每行一個 JSON 動作
+   * - ``apitestka mcp``
+     - :doc:`MCP server <../mcp/mcp_doc>`
+   * - ``apitestka completion SHELL``
+     - ``bash``、``zsh``、``fish`` 或 ``powershell`` 的補全腳本
 
-結束狀態
---------
+``apitestka run``
+-----------------
 
-``python -m je_api_testka`` 搭配 ``-e``、``-d`` 或 ``--execute_str``，以及 ``apitestka run``，
-在有動作丟出例外或有請求被記錄為失敗時，會以狀態 1 結束，並印出 ``N action(s) failed``。
-失敗的動作不會中止清單：其餘動作仍會先執行完。其他會執行動作檔的子命令
-（``openapi --run``、``contract``、``spec check``、``trend``）維持各自的結束狀態。
+.. code-block:: bash
 
-在 TestPioneer 之下執行
------------------------
-
-TestPioneer 啟動 runner 時會把 ``TEST_PIONEER_ARTIFACT_DIR`` 設為該次執行的輸出目錄。
-以相對名稱要求的報告（HTML、JSON、XML、JUnit、Markdown、Allure、badge）會寫到該目錄底下，
-所需的資料夾會自動建立。絕對路徑，以及會離開該目錄的名稱，則照原樣使用。
-沒有設定這個變數時，行為不變。
-
-子命令 CLI
---------------
-
-安裝套件後會有 ``apitestka`` 指令，把常用工作集中在一起：
+   apitestka run tests/ --env envs/dev.json --var user=ann --tag smoke --parallel 8 --report junit:junit.xml
 
 .. list-table::
    :header-rows: 1
-   :widths: 30 70
+   :widths: 26 74
 
-   * - 子命令
+   * - 選項
      - 說明
-   * - ``run PATH``
-     - 執行一個動作 JSON 檔，或目錄裡每個 JSON 檔
-   * - ``create PATH``
-     - 建立專案目錄
-   * - ``mock [--host] [--port] [--config]``
-     - 啟動 Flask 模擬伺服器；``--config`` 另外加上 WebSocket 與 gRPC 端點（見模擬伺服器一章）
-   * - ``import INPUT OUTPUT [--format openapi|postman]``
-     - 把 OpenAPI 文件或 Postman collection 轉成動作 JSON
-   * - ``repl``
-     - 互動式 JSON 動作 REPL
-   * - ``summary``
-     - 在終端機印出最近一次執行的摘要
-   * - ``scaffold URL OUTPUT [--method]``
-     - 為一個 URL 寫出起始的動作 JSON
-   * - ``completion SHELL``
-     - 印出 bash、zsh、fish 或 PowerShell 的補全腳本
-   * - ``mcp``
-     - 以 stdio 啟動 MCP server
-   * - ``openapi``
-     - 從錄下的流量反推 OpenAPI 文件（見下節）
-   * - ``contract record|verify|compare``
-     - 產生、驗證與比對 Pact 風格消費者契約（見契約測試一章）
-   * - ``generate-tests SPEC [-o OUT] [--ai noop|anthropic] [--model] [--effort]``
-     - 為 OpenAPI 文件產生測試 action（見可插拔 AI 後端一章）
-   * - ``load convert|run``
-     - 把 APITestka 的請求轉成或跑成 LoadDensity 負載測試（見生態整合一章）
-   * - ``trend record|check|report``
-     - 記錄各端點延遲、檢查最近一次執行是否異常（異常時結束碼 1）、寫出 HTML 趨勢報告
-   * - ``spec check SPEC``
-     - 拿已提交的 OpenAPI 文件和測試比對：偏移、覆蓋率、缺少的測試（見測試即規格迴路一章）
+   * - ``--env FILE``
+     - 先載入\ :doc:`環境設定檔 <../data_layer/data_layer_doc>`；可重複，後面的優先
+   * - ``--var NAME=VALUE``
+     - 設定一個變數，優先於設定檔；可重複
+   * - ``--tag TAG``
+     - 只執行有這個\ :doc:`標籤 <../runner/runner_doc>`\ 的動作，以及它們依賴的動作；可重複
+   * - ``--include-untagged``
+     - 搭配 ``--tag``，也執行沒有標籤的動作
+   * - ``--parallel N``
+     - 最多同時送出 N 個互不相依的請求
+   * - ``--report FORMAT:PATH``
+     - 寫出\ :doc:`報告 <../report/report_doc>`：``html``、``json``、``xml``、``junit``、``markdown`` 或 ``allure``；可重複
+   * - ``--show-secrets``
+     - 報告不遮罩密碼、token 與 cookie
+   * - ``--cassette FILE``
+     - 用這份\ :doc:`錄製檔 <../connection/connection_doc>`\ 回答 HTTP 請求，沒有的才送出並錄下
+   * - ``--cassette-mode MODE``
+     - ``auto``\ （預設）；``replay`` 完全不使用網路；``record`` 全部重新送出
+   * - ``--dns HOST=ADDRESS``
+     - 該主機改連到這個位址；可重複
+   * - ``--allow-package NAME``
+     - 允許 :doc:`AT_add_package_to_executor <../executor/executor_doc>` 載入這個套件；可重複
 
-反推 OpenAPI 文件
+每筆失敗在 stderr 印一行。全部通過時結束碼是 0；有失敗或報告寫不出來時是 1；沒有東西可執行時是 2，也就是路徑不存在、設定檔無法
+載入，或沒有動作具有該標籤。
+
+報告只會寫到已存在的資料夾。資料夾與其子資料夾裡的檔案會依路徑順序執行，變數會延續到下一個檔案；要讓檔案互不影響，請用
+:doc:`pytest <../pytest/pytest_doc>`。
+
+``apitestka validate``
 ----------------------
 
-``apitestka openapi`` 用成功的請求建出 OpenAPI 3.1 文件。來源可以是存下的 JSON 成功報告
-（``generate_json_report`` 產生的 ``<name>_success.json``）、先執行的動作檔，或兩者都給；每個選項都可以重複。
+.. code-block:: bash
+
+   apitestka validate tests/ --env envs/dev.json --var user=ann
+   apitestka validate tests/login.json --json      # for a tool
+   apitestka validate tests/ --strict              # fail on warnings too
+
+.. code-block:: text
+
+   tests/login.json: api_testka[2]: AT_test_api_method has no option 'result_check_dit', did you mean result_check_dict?
+   tests/login.json: api_testka[3]: the variable tokn is not set before this action, did you mean token?
+
+檢查的項目有：命令與選項名稱、必要選項、HTTP 方法、URL、``extract``、``retry``、``result_check_dict`` 的運算子、``id`` 與
+``depends_on``，以及每個變數在使用之前是否已設定。檔案依執行順序檢查。``--env`` 與 ``--var`` 給的是執行時會有的變數；只看名稱，所以
+設定檔的機密不必存在，``--var token`` 也可以不寫值。
+
+取決於它看不到的 Python 程式的項目，例如來自套件的命令，只會是警告。沒有錯誤時結束碼是 0，有錯誤是 1，沒有東西可檢查是 2。
+
+編輯器補全
+~~~~~~~~~~
 
 .. code-block:: bash
 
-   apitestka openapi --report run_success.json -o openapi.json
-   apitestka openapi --run tests/ --title "Shop API" --api-version 2.0
+   apitestka validate --schema -o apitestka.schema.json
 
-沒有 ``-o`` 時文件印到 stdout。沒給任何來源、或 ``--run`` 的路徑不存在時結束碼是 2；
-找不到任何成功紀錄時結束碼是 1，而且不寫檔。
+會寫出動作檔的 JSON Schema。以 VS Code 為例，在設定裡加入：
+
+.. code-block:: json
+
+   {"json.schemas": [{"fileMatch": ["*.apitestka.json"], "url": "./apitestka.schema.json"}]}
+
+從 Python 使用
+~~~~~~~~~~~~~~
+
+.. code-block:: python
+
+   from je_api_testka.validation import check_document
+
+   for problem in check_document([["AT_test_api_method", {"http_method": "get"}]], variables=["base"]):
+       print(problem.level, problem.where, problem.message)
+
+它也認得你用 ``add_command_to_executor`` 加入的命令。
+
+``python -m je_api_testka``
+---------------------------
+
+較舊的形式只會執行檔案，沒有上述選項：
+
+.. list-table::
+   :header-rows: 1
+   :widths: 45 55
+
+   * - 選項
+     - 說明
+   * - ``-e FILE``、``--execute_file FILE``
+     - 執行一個動作檔
+   * - ``-d FOLDER``、``--execute_dir FOLDER``
+     - 執行資料夾底下的每個 JSON 檔
+   * - ``--execute_str JSON``
+     - 執行以文字提供的動作
+   * - ``-c PATH``、``--create_project PATH``
+     - 寫出專案資料夾
+
+有任何失敗時以 1 結束，並印出 ``N action(s) failed``。

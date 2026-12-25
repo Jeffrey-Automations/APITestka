@@ -1,5 +1,23 @@
+from typing import Any, Mapping, Optional
+
+from je_api_testka.utils.assert_result.matchers import mismatch
+from je_api_testka.utils.assert_result.response_path import resolve_path
 from je_api_testka.utils.exception.exceptions import APIAssertException
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
+
+STATUS_FIELD: str = "status_code"
+
+
+def field_mismatch(result_dict: Mapping[str, Any], path: str, expected: Any) -> Optional[str]:
+    """
+    檢查單一欄位，回傳不符合的原因，符合時回傳 None
+    Check one ``result_check_dict`` entry; return why it does not hold, or ``None`` when it does.
+
+    ``path`` is a recorded field, a dotted path or a JSONPath (see ``response_path``); ``expected`` is a
+    literal or an operator object (see ``matchers``).
+    """
+    problem = mismatch(resolve_path(result_dict, path), expected)
+    return None if problem is None else f"{path}: {problem}"
 
 
 def check_result(result_dict: dict, result_check_dict: dict) -> None:
@@ -14,16 +32,21 @@ def check_result(result_dict: dict, result_check_dict: dict) -> None:
     :return: 無回傳值，若檢查失敗則拋出例外
              No return value, raises exception if validation fails
     """
-    apitestka_logger.info(
-        f"result_check.py check_result result_dict: {result_dict} result_check_dict: {result_check_dict}"
-    )
-
-    # 逐一檢查 result_check_dict 中的 key/value 是否符合 result_dict
-    # Iterate through result_check_dict and validate against result_dict
+    # 只記錄欄位名稱，回應內容可能含有憑證
+    # Only the field names are logged: a response can carry credentials
+    apitestka_logger.info(f"result_check.py check_result fields: {sorted(result_check_dict)}")
     for key, value in result_check_dict.items():
-        if result_dict.get(key) != value:
-            # 若不符合，輸出錯誤訊息到 logger
-            # If mismatch, log error message
-            message = f"value should be {value} but value was {result_dict.get(key)}"
-            apitestka_logger.error(message)
+        message = field_mismatch(result_dict, key, value)
+        if message is not None:
+            apitestka_logger.error(f"result_check.py check_result failed on field: {key}")
             raise APIAssertException(message)
+
+
+def status_is_expected(status_code: int, result_check_dict: Optional[Mapping[str, Any]]) -> bool:
+    """
+    檢查是否明確預期這個狀態碼
+    True when ``result_check_dict`` names this status, so a 4xx or 5xx response is what the test wants.
+    """
+    if not result_check_dict or STATUS_FIELD not in result_check_dict:
+        return False
+    return mismatch(status_code, result_check_dict[STATUS_FIELD]) is None

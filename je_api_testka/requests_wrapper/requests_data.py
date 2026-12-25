@@ -1,14 +1,10 @@
 from datetime import datetime
-from json import JSONDecodeError
 from typing import Dict, Union
 
 from requests import Response
 from requests.utils import dict_from_cookiejar
 
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
-
-# The JSON body is parsed only for a 200 response.
-HTTP_OK: int = 200
 
 
 def get_requests_data(response: Response,
@@ -44,10 +40,9 @@ def get_requests_data(response: Response,
         "end_time": end_time
     }
     try:
-        if response_data.get("status_code") == HTTP_OK:
-            response_data.update({"json": response.json()})
-        else:
-            response_data.update({"json": None})
-    except JSONDecodeError:
+        # 任何狀態碼都解析 JSON：201 或 4xx 的內容也需要檢查
+        # Parsed for every status: a 201 or an error response has a body to check too
+        response_data.update({"json": response.json()})
+    except ValueError:  # not JSON, or not text at all
         response_data.update({"json": None})
     return response_data

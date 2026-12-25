@@ -1,12 +1,8 @@
-from json import JSONDecodeError
 from typing import Dict, Union
 
 from httpx import Response
 
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
-
-# The JSON body is parsed only for a 200 response.
-HTTP_OK: int = 200
 
 
 def get_httpx_data(response: Response,
@@ -43,15 +39,9 @@ def get_httpx_data(response: Response,
     }
 
     try:
-        # 嘗試解析 JSON，如果狀態碼為 200 則加入 JSON 資料
-        # Try to parse JSON, add JSON data if status code is 200
-        if response_data.get("status_code") == HTTP_OK:
-            response_data.update({"json": response.json()})
-        else:
-            response_data.update({"json": None})
-    except JSONDecodeError:
-        # 若 JSON 解析失敗，設定為 None
-        # If JSON parsing fails, set to None
+        # 任何狀態碼都解析 JSON：201 或 4xx 的內容也需要檢查
+        # Parsed for every status: a 201 or an error response has a body to check too
+        response_data.update({"json": response.json()})
+    except ValueError:  # not JSON, or not text at all
         response_data.update({"json": None})
-
     return response_data

@@ -2,67 +2,152 @@
 Mock Server
 ===========
 
-APITestka includes a built-in Flask-based mock server for local testing.
-It allows easy addition of routes and HTTP methods.
+A mock stands in for a service that is not ready, costs money or cannot be made to fail. It serves HTTP, WebSocket and gRPC
+on your machine. It is a test tool: do not put it on a public address.
 
-Basic Usage
+From a file
+-----------
+
+.. code-block:: bash
+
+   apitestka mock --config mock.json --port 8090
+
+.. code-block:: json
+
+   {
+     "http": {
+       "routes": [
+         {"rule": "/health", "body": {"ok": true}},
+         {"rule": "/items", "methods": ["POST"], "status": 201, "body": {"id": 7, "name": "{{request.json.name}}"}}
+       ],
+       "openapi": "spec.json"
+     },
+     "websocket": {"port": 8765, "routes": {"/chat": {"greeting": "hi", "replies": {"ping": "pong"}}}},
+     "grpc": {"port": 50051, "methods": {
+       "/shop.Catalog/Get": {"response": {"id": 1}},
+       "/shop.Catalog/List": {"stream": [{"id": 1}, {"id": 2}]},
+       "/shop.Catalog/Delete": {"error": {"code": "PERMISSION_DENIED", "details": "read only"}}
+     }}
+   }
+
+Every section is optional. The server listens on ``127.0.0.1``; ``--host`` changes that. An HTTP route has a ``rule`` and optionally a
+``body``, a ``status`` and ``methods``. The path of ``openapi`` is relative to this file. The sections for WebSocket and gRPC need
+their :doc:`extras <../installation/installation_doc>`.
+
+From Python
 -----------
 
 .. code-block:: python
 
-   from je_api_testka import flask_mock_server_instance, request
-
-   # Add custom routes
-   def my_endpoint():
-       return {"message": "hello", "params": dict(request.args)}
-
-   flask_mock_server_instance.add_router(
-       {"/api/test": my_endpoint},
-       methods=["GET", "POST"]
-   )
-
-   # Start the mock server (default: localhost:8090)
-   flask_mock_server_instance.start_mock_server()
-
-Route with Method Detection
----------------------------
-
-.. code-block:: python
-
-   from je_api_testka import flask_mock_server_instance, request
-
-   def test_function():
-       if request.method == "GET":
-           return "GET"
-       if request.method == "POST":
-           return "POST"
-
-   flask_mock_server_instance.add_router(
-       {"/test": test_function},
-       methods=["GET", "POST"]
-   )
-   flask_mock_server_instance.start_mock_server()
-
-Custom Host and Port
---------------------
-
-.. code-block:: python
+   import requests
 
    from je_api_testka.utils.mock_server.flask_mock_server import FlaskMockServer
 
-   server = FlaskMockServer("0.0.0.0", 5000)
-   server.add_router({"/health": lambda: "OK"}, methods=["GET"])
-   server.start_mock_server()
+   server = FlaskMockServer("127.0.0.1", 0)                       # port 0 takes any free port
+   server.add_router({"/health": lambda: {"ok": True}}, methods=["GET"])
+   url = server.start_in_background()
+   try:
+       requests.get(f"{url}/health", timeout=5).json()            # {'ok': True}
+   finally:
+       server.stop()
 
-WebSocket endpoints
--------------------
+Add every route before the first request. ``start_mock_server()`` serves in the calling thread instead and does not return.
+``flask_mock_server_instance`` is a ready server for ``localhost:8090``, the one the action commands use. In pytest, take the fixture
+:doc:`apitestka_mock_server <../pytest/pytest_doc>`.
 
-``WebSocketMockServer`` needs the ``websocket`` extra. Each route can greet a new
-connection, answer known messages from ``replies`` and handle the rest with ``fallback``:
-``{{message}}`` in a reply is replaced by the incoming message, so the default fallback
-echoes, and ``None`` sends nothing. A ``handler`` callable can replace both. The server runs
-in a background thread; port 0 picks a free port. ``received(path)`` returns the text frames
-a route got, and an unknown path is refused with HTTP 404 before the handshake.
+Kinds of routes
+---------------
+
+The examples below use the ``server`` from above.
+
+A function
+~~~~~~~~~~
+
+``add_router`` takes Flask rules and view functions; ``request`` is Flask's:
+
+.. code-block:: python
+
+   from je_api_testka import flask_mock_server_instance, request
+
+
+   def search():
+       return {"query": request.args.get("q"), "hits": []}
+
+
+   flask_mock_server_instance.add_router({"/search": search}, methods=["GET"])
+
+A body
+~~~~~~
+
+.. code-block:: python
+
+   server.add_template_route("/hello", {"path": "{{request.path}}", "user": "{{user}}"}, status=200, methods=["GET"])
+
+Placeholders are filled from the request (``request.method``, ``request.path``, ``request.json.NAME``) and from the
+:doc:`variables <../data_layer/data_layer_doc>`.
+
+Rules
+~~~~~
+
+The first rule whose condition holds answers. Without one the status is 404.
+
+.. code-block:: python
+
+   from je_api_testka.utils.mock_server.dynamic_router import json_match, static_response
+
+   server.dynamic_router.add(json_match("user.role", "admin"), static_response({"ok": True}))
+   server.dynamic_router.add(lambda request: True, static_response({"error": "forbidden"}, 403))
+   server.add_dynamic_route("/access", methods=["POST"])
+
+Faults
+~~~~~~
+
+.. code-block:: python
+
+   server.fault_injector.configure(latency_seconds=0.5, failure_probability=0.2, failure_status=503)
+
+slows down the routes of ``add_dynamic_route`` and lets a part of the requests fail. For another view, use
+``server.fault_injector.wrap(view)``.
+
+State
+~~~~~
+
+``server.state`` is a store for views that must remember something, with ``get``, ``set``, ``delete`` and ``clear``:
+
+.. code-block:: python
+
+   def visit():
+       server.state.set("visits", server.state.get("visits", 0) + 1)
+       return {"visits": server.state.get("visits")}
+
+
+   server.add_router({"/visit": visit}, methods=["GET"])
+
+Webhooks
+~~~~~~~~
+
+.. code-block:: python
+
+   server.add_webhook("/hook")
+   server.webhook_receiver.all()          # what was sent to it: method, path, headers, json, form, data
+   server.webhook_receiver.clear()
+
+A proxy that remembers
+~~~~~~~~~~~~~~~~~~~~~~
+
+.. code-block:: python
+
+   server.add_proxy("https://api.example.invalid", "tape.json")
+
+forwards ``/proxy/...`` to the other server once and answers from ``tape.json`` from then on. ``replay_only=True`` never forwards.
+
+An OpenAPI document
+~~~~~~~~~~~~~~~~~~~
+
+``server.load_openapi(document)`` adds every operation and answers with the first example of its responses.
+
+WebSocket
+---------
 
 .. code-block:: python
 
@@ -70,40 +155,33 @@ a route got, and an unknown path is refused with HTTP 404 before the handshake.
 
    with WebSocketMockServer(port=0) as ws:
        ws.add_route("/chat", WebSocketRoute(greeting="hi", replies={"ping": "pong"}))
-       url = f"{ws.url}/chat"
-       ...
-       ws.received("/chat")
+       print(f"{ws.url}/chat")
+       ws.received("/chat")                       # the text frames the route received
 
-gRPC endpoints
---------------
+A route greets a new connection, answers known messages from ``replies`` and the rest with ``fallback``. ``{{message}}`` in a reply
+is the message received, so the default fallback is an echo, and ``None`` sends nothing. A ``handler`` function can replace both.
+An unknown path is refused with 404 before the handshake.
 
-``GrpcStubServer`` needs the ``grpc`` extra and serves methods by full path
-(``/package.Service/Method``) without compiled stubs: a fixed unary response, a
-``bytes -> bytes`` handler (``register``), a server stream, or an error with a gRPC status
-code. Payloads are raw bytes: ``bytes`` pass through (serialized protobuf works with
-generated clients), ``str`` is UTF-8 and other JSON values are compact JSON.
+gRPC
+----
 
 .. code-block:: python
 
-   import grpc
    from je_api_testka.utils.mock_server.grpc_stub import GrpcStubServer
 
    with GrpcStubServer(port=0) as mock:
        mock.add_unary_response("/shop.Catalog/Get", {"id": 1})
        mock.add_stream_responses("/shop.Catalog/List", [{"id": 1}, {"id": 2}])
        mock.add_error("/shop.Catalog/Delete", "PERMISSION_DENIED", "read only")
-       with grpc.insecure_channel(mock.address) as channel:
-           channel.unary_unary("/shop.Catalog/Get")(b"{}")   # b'{"id":1}'
-       mock.received("/shop.Catalog/Get")                     # [b'{}']
+       print(mock.address)
+       mock.received("/shop.Catalog/Get")         # the raw requests
 
-From JSON actions
+Methods are served by their full path, without compiled stubs. ``bytes`` are sent as they are, so serialized protobuf works with
+generated clients; text is UTF-8 and any other value compact JSON. ``register`` takes a function from bytes to bytes. In a
+config file, ``response_base64`` holds raw bytes.
+
+From action files
 -----------------
-
-One WebSocket mock and one gRPC mock can run at a time:
-``AT_mock_start_websocket_server`` (``routes``, ``host``, ``port``; returns the base URL),
-``AT_mock_start_grpc_server`` (``methods``, ``host``, ``port``; returns ``host:port``),
-``AT_mock_websocket_received`` / ``AT_mock_grpc_received`` and the matching
-``AT_mock_stop_*_server`` commands. Routes and methods use the config form below.
 
 .. code-block:: json
 
@@ -114,23 +192,5 @@ One WebSocket mock and one gRPC mock can run at a time:
      ["AT_mock_stop_websocket_server"]
    ]
 
-Config file
------------
-
-``apitestka mock --config mock.json`` reads one JSON file with optional ``http``,
-``websocket`` and ``grpc`` sections, starts the WebSocket and gRPC mocks, then serves HTTP
-until stopped. A relative ``openapi`` path is resolved against the config file. A gRPC
-method takes exactly one of ``response``, ``response_base64`` (raw bytes such as a
-serialized protobuf), ``stream`` or ``error``.
-
-.. code-block:: json
-
-   {
-     "http": {"routes": [{"rule": "/health", "body": {"ok": true}}], "openapi": "spec.json"},
-     "websocket": {"port": 8765, "routes": {"/chat": {"greeting": "hi", "replies": {"ping": "pong"}}}},
-     "grpc": {"port": 50051, "methods": {
-       "/shop.Catalog/Get": {"response": {"id": 1}},
-       "/shop.Catalog/List": {"stream": [{"id": 1}, {"id": 2}]},
-       "/shop.Catalog/Delete": {"error": {"code": "PERMISSION_DENIED", "details": "read only"}}
-     }}
-   }
+``AT_mock_start_grpc_server`` takes ``methods`` in the form of the config file. One mock of each kind runs at a time.
+``AT_start_flask_mock_server`` blocks, so for HTTP run ``apitestka mock`` next to the tests.

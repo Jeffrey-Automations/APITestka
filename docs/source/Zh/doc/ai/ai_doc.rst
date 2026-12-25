@@ -1,47 +1,74 @@
-================
-可插拔 AI 後端
-================
+=======
+AI 後端
+=======
 
-``je_api_testka.ai`` 裡有三個工具會詢問語言模型：
+有三個函式可以詢問語言模型。沒有模型時它們依固定規則運作，所以其他功能都不需要這一頁的內容；除非你選擇後端，否則不會送出任何資料。
 
-* ``generate_tests_from_openapi(spec)``：為每個 operation 產生 executor action。只有回覆是非空的
-  ``["AT_...", {...}]`` JSON list 時才採用。
-* ``generate_fake_payload(schema)``：產生符合 JSON Schema 的 JSON 值。
-* ``classify_failures(error_records)``：先用規則替失敗貼標籤（``network``、``auth``、``validation``、
-  ``server``、``other``），留在 ``other`` 的再一次送給模型。
+.. list-table::
+   :header-rows: 1
+   :widths: 24 45 31
 
-預設的 ``NoOpAIBackend`` 不會碰網路，各工具會改用確定性的 fallback；回覆是空的或無法使用時也一樣。
-回覆外面包了一層 Markdown code fence 也可以接受。
+   * - 函式
+     - 結果
+     - 沒有模型時
+   * - ``generate_tests_from_openapi(spec)``
+     - 文件每個 operation 的動作
+     - 每個 operation 一個請求，內容取自範例與 schema
+   * - ``generate_fake_payload(schema)``
+     - 符合 JSON Schema 的值
+     - 依型別產生的值
+   * - ``classify_failures(records)``
+     - ``network``、``auth``、``validation``、``server`` 與 ``other`` 各有多少失敗
+     - 相同，依規則判斷；模型只會被問到 ``other`` 的部分
 
-Anthropic 參考實作
-------------------
+回覆是空的、被截斷，或不符合要求時不會採用，改由固定規則回答。
 
-``AnthropicAIBackend`` 需要 ``ai`` extra（``pip install 'je_api_testka[ai]'``），把每個請求送到
-Anthropic Messages API 並回傳回覆文字。
+使用 Anthropic
+--------------
 
-* 憑證取自 ``anthropic`` SDK 讀的環境（``ANTHROPIC_API_KEY``、``ANTHROPIC_AUTH_TOKEN`` 或
-  ``ant auth login`` 設定檔），backend 不接收也不保存金鑰。
-* 預設模型是 ``claude-opus-5-5``。它的 thinking 一律開啟，深度用 ``effort``（``low`` 到 ``max``）控制；
-  backend 會明確送出 ``medium``。
-* 伺服器端的拒答 fallback 預設開啟（``fallbacks="default"``）：安全分類器拒答時，API 會改用針對該拒答類別
-  建議的 fallback 模型重跑。傳 ``fallbacks=None`` 可關閉。
-* 拒答、回覆在 ``max_tokens`` 被截斷、速率限制、伺服器錯誤或網路失敗時回傳空字串（暫時性錯誤 SDK 已經重試過），
-  工具就改用 fallback。請求被拒（金鑰錯誤、未知模型、參數不合法）則丟出 ``APIAIBackendException``。
+.. code-block:: bash
+
+   pip install "je_api_testka[ai]"
+   export ANTHROPIC_API_KEY=...
+   apitestka generate-tests openapi.json -o tests/generated.json --ai anthropic --effort high
 
 .. code-block:: python
 
-   from je_api_testka.ai import AnthropicAIBackend, set_ai_backend
+   from je_api_testka.ai import AnthropicAIBackend, generate_tests_from_openapi, set_ai_backend
+   from je_api_testka.utils.file_process.document_file import read_document
 
    set_ai_backend(AnthropicAIBackend())
    set_ai_backend(AnthropicAIBackend(model="claude-sonnet-5-5", effort="low", timeout=60))
+   actions = generate_tests_from_openapi(read_document("openapi.json"))
 
-選擇 backend
-------------
+* 金鑰由 ``anthropic`` 套件從環境讀取（``ANTHROPIC_API_KEY``、``ANTHROPIC_AUTH_TOKEN`` 或 ``ant auth login`` 設定檔）。APITestka 不接收
+  也不保存金鑰。
+* 預設模型是 ``claude-opus-5-5``，effort 是 ``medium``。
+* 模型拒絕回答時，API 會改用針對該情況建議的模型再試一次。``fallbacks=None`` 可以關閉。
+* 遇到速率限制、伺服器錯誤或網路失敗時改用固定規則。金鑰、模型或參數錯誤則丟出 ``APIAIBackendException``。
 
-* ``set_ai_backend(backend)`` 或 ``select_ai_backend("anthropic", model=..., effort=...)``；
-* ``AT_select_ai_backend`` action：``["AT_select_ai_backend", {"name": "anthropic"}]``；
-* 環境變數：沒有明確選擇時，第一次使用會讀 ``APITESTKA_AI_BACKEND``（``noop`` 或 ``anthropic``）、
-  ``APITESTKA_AI_MODEL`` 與 ``APITESTKA_AI_EFFORT``，所以 CLI、MCP server 與 socket server 不用改程式就能用模型；
-* ``apitestka generate-tests openapi.json -o actions.json --ai anthropic [--model M] [--effort E]``。
+送出的內容是 OpenAPI 文件、schema，或失敗的文字。依賴產生的測試之前，請先看過內容。
 
-其他 provider 可繼承 ``AIBackend`` 並實作 ``complete(prompt, *, context)`` 接上；沒有答案時回傳空字串。
+選擇後端
+--------
+
+* 在 Python 裡：``set_ai_backend(backend)``，或 ``select_ai_backend("anthropic", model=..., effort=...)``。
+* 在動作檔裡：``["AT_select_ai_backend", {"name": "anthropic"}]``。
+* 在命令列：``apitestka generate-tests ... --ai anthropic --model MODEL --effort EFFORT``。
+* 套用到所有地方，包括 MCP server：``APITESTKA_AI_BACKEND``、``APITESTKA_AI_MODEL`` 與 ``APITESTKA_AI_EFFORT``，見
+  :doc:`設定 <../configuration/configuration_doc>`。
+
+其他供應商
+----------
+
+.. code-block:: python
+
+   from je_api_testka.ai import AIBackend, set_ai_backend
+
+
+   class MyBackend(AIBackend):
+       def complete(self, prompt, *, context=None):
+           return ""                                      # the reply of your model; empty means "no answer"
+
+
+   set_ai_backend(MyBackend())

@@ -15,7 +15,7 @@ description = "Requests Automation Framework"
 requires-python = ">=3.11"
 license-files = ["LICENSE"]
 dependencies = [
-    "requests", "Flask", "httpx", "defusedxml", "je_action_core>=0.0.1"
+    "requests", "Flask", "httpx", "defusedxml", "je_action_core>=0.0.4"
 ]
 classifiers = [
     "Programming Language :: Python :: 3.11",
@@ -30,9 +30,9 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/Integration-Automation/APITestka"
+Homepage = "https://github.com/Jeffrey-Automations/APITestka"
 Documentation = "https://apitestka.readthedocs.io/en/latest/"
-Code = "https://github.com/Integration-Automation/APITestka"
+Code = "https://github.com/Jeffrey-Automations/APITestka"
 
 [project.readme]
 file = "README.md"
@@ -51,10 +51,11 @@ apitestka = "je_api_testka.pytest_plugin.plugin"
 [project.optional-dependencies]
 gui = ["PySide6==6.12.1"]
 websocket = ["websockets>=12.0"]
-grpc = ["grpcio>=1.60"]
+grpc = ["grpcio>=1.60", "protobuf>=5.26"]
 # ai/anthropic_backend.py (AnthropicAIBackend); works on anthropic 1.x and 2.x (2.x sends API version 2026-10-21).
 ai = ["anthropic>=1.0,<3"]
 schema = ["jsonschema>=4.0", "jsonpath-ng>=1.6"]
+yaml = ["PyYAML>=6.0"]
 security = ["pyjwt>=2.8", "botocore>=1.34"]
 otel = ["opentelemetry-api>=1.25", "opentelemetry-sdk>=1.25"]
 # mcp_server/server.py runs on mcp 1.x and 2.x; >=1.28.1 clears the transport advisories.

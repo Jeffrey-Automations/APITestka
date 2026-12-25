@@ -40,13 +40,11 @@ def __process_json(json_string: str, **kwargs) -> str:
 
 def reformat_json(json_string: str, **kwargs) -> str:
     """
-    對外提供的 JSON 格式化函式
-    Public function to reformat JSON string
+    Format JSON text.
 
-    :param json_string: 合法的 JSON 字串 / Valid JSON string
-    :param kwargs: 可選參數，例如 indent、sort_keys
-                   Optional args such as indent, sort_keys
-    :return: 格式化後的 JSON 字串 / Reformatted JSON string
+    :param json_string: the text.
+    :param kwargs: options of ``json.dumps``, such as ``indent`` and ``sort_keys``.
+    :return: the formatted text.
     """
     apitestka_logger.info("json_process.py reformat_json")
     try:

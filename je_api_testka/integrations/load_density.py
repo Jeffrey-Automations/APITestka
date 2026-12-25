@@ -20,10 +20,11 @@ Running the result is :mod:`je_api_testka.integrations.load_density_runner`'s jo
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Iterable, List, Mapping, Sequence, Union
+from typing import Iterable, List, Mapping, Optional, Sequence, Union
 from urllib.parse import urlparse
 
 from je_api_testka.spec.records_to_openapi import decode_body
+from je_api_testka.utils.assert_result.matchers import is_operator_check
 from je_api_testka.utils.exception.exceptions import APITesterException
 
 REQUEST_COMMANDS = ("AT_test_api_method", "AT_test_api_method_httpx")
@@ -31,6 +32,9 @@ COPIED_KEYS = ("params", "headers", "cookies", "json", "data", "timeout", "allow
 LOAD_DENSITY_KEY: str = "load_density"
 DEFAULT_LOAD_USER: str = "fast_http_user"
 LOAD_USERS = ("fast_http_user", "http_user")
+LOCUST_ENGINE: str = "locust"
+ASYNCIO_ENGINE: str = "asyncio"
+LOAD_ENGINES = (LOCUST_ENGINE, ASYNCIO_ENGINE)
 TASK_MODES = ("sequence", "weighted")  # LoadDensity runs any other mode as a sequence
 
 
@@ -43,12 +47,15 @@ class LoadProfile:
     spawn_rate: int = 5
     test_time: int = 60
     mode: str = "sequence"
+    engine: str = LOCUST_ENGINE
 
     def __post_init__(self) -> None:
         if self.user not in LOAD_USERS:
             raise APITesterException(f"load user must be one of {LOAD_USERS}, not {self.user!r}")
         if self.mode not in TASK_MODES:
             raise APITesterException(f"task mode must be one of {TASK_MODES}, not {self.mode!r}")
+        if self.engine not in LOAD_ENGINES:
+            raise APITesterException(f"load engine must be one of {LOAD_ENGINES}, not {self.engine!r}")
         if min(self.user_count, self.spawn_rate, self.test_time) < 1:
             raise APITesterException("user_count, spawn_rate and test_time must be at least 1")
 
@@ -61,18 +68,29 @@ class LoadPlan:
     skipped: List[str] = field(default_factory=list)
 
 
-def _task_name(method: str, url: str) -> str:
+def task_name(method: str, url: str) -> str:
+    """The name LoadDensity groups a request's statistics under."""
     return f"{method.upper()} {urlparse(url).path or '/'}"
+
+
+def _expected_status(checks: object) -> Optional[int]:
+    """The one status the checks ask for; LoadDensity has no form of an operator check such as ``{"$lt": 300}``."""
+    if not isinstance(checks, Mapping) or "status_code" not in checks:
+        return None
+    expected = checks["status_code"]
+    if is_operator_check(expected):
+        expected = expected.get("$eq")
+    return None if expected is None else int(str(expected))
 
 
 def _task_from_kwargs(kwargs: Mapping[str, object]) -> dict:
     method = str(kwargs["http_method"]).lower()
     url = str(kwargs["test_url"])
-    task: dict = {"method": method, "request_url": url, "name": _task_name(method, url)}
+    task: dict = {"method": method, "request_url": url, "name": task_name(method, url)}
     task.update({key: kwargs[key] for key in COPIED_KEYS if kwargs.get(key) is not None})
-    checks = kwargs.get("result_check_dict")
-    if isinstance(checks, Mapping) and "status_code" in checks:
-        task["assertions"] = [{"type": "status_code", "value": int(str(checks["status_code"]))}]
+    status = _expected_status(kwargs.get("result_check_dict"))
+    if status is not None:
+        task["assertions"] = [{"type": "status_code", "value": status}]
     return task
 
 
@@ -130,10 +148,13 @@ def build_load_test(tasks: Sequence[Mapping[str, object]], profile: LoadProfile)
     """
     if not tasks:
         raise APITesterException("no request to load test")
-    return {LOAD_DENSITY_KEY: [["LD_start_test", {
+    start = {
         "user_detail_dict": {"user": profile.user},
         "tasks": {"mode": profile.mode, "tasks": [dict(task) for task in tasks]},
         "user_count": profile.user_count,
         "spawn_rate": profile.spawn_rate,
         "test_time": profile.test_time,
-    }]]}
+    }
+    if profile.engine != LOCUST_ENGINE:
+        start["engine"] = profile.engine
+    return {LOAD_DENSITY_KEY: [["LD_start_test", start]]}

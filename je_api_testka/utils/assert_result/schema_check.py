@@ -39,16 +39,29 @@ def _import_jsonpath_ng():
         raise APITesterException(JSONPATH_NOT_INSTALLED) from error
 
 
-def check_json_schema(payload: Any, schema: dict) -> None:
-    """Raise :class:`APIAssertException` if ``payload`` does not satisfy ``schema``."""
-    apitestka_logger.info(f"schema_check check_json_schema schema: {schema}")
+def json_schema_error(payload: Any, schema: dict) -> Optional[str]:
+    """Return the first way ``payload`` breaks ``schema``, or ``None`` when it satisfies it."""
     jsonschema = _import_jsonschema()
     try:
         jsonschema.validate(instance=payload, schema=schema)
     except jsonschema.ValidationError as error:
-        message = f"json schema validation failed: {error.message}"
-        apitestka_logger.error(message)
-        raise APIAssertException(message) from error
+        return str(error.message)
+    return None
+
+
+def check_json_schema(payload: Any, schema: dict) -> None:
+    """Raise :class:`APIAssertException` if ``payload`` does not satisfy ``schema``."""
+    apitestka_logger.info("schema_check check_json_schema")
+    problem = json_schema_error(payload, schema)
+    if problem is not None:
+        apitestka_logger.error("json schema validation failed")
+        raise APIAssertException(f"json schema validation failed: {problem}")
+
+
+def find_jsonpath(payload: Any, expression: str) -> list:
+    """Return every value ``expression`` matches in ``payload``."""
+    parse = _import_jsonpath_ng()
+    return [match.value for match in parse(expression).find(payload)]
 
 
 def check_jsonpath(
@@ -66,25 +79,24 @@ def check_jsonpath(
     Returns the list of matched values for further use.
     """
     apitestka_logger.info(
-        f"schema_check check_jsonpath expression: {expression} expected: {expected}"
+        f"schema_check check_jsonpath expression: {expression}"
     )
-    parse = _import_jsonpath_ng()
-    matches = [match.value for match in parse(expression).find(payload)]
+    matches = find_jsonpath(payload, expression)
     if not matches:
         message = f"jsonpath {expression} matched nothing"
-        apitestka_logger.error(message)
+        apitestka_logger.error(f"jsonpath check failed: {expression}")
         raise APIAssertException(message)
     if expected is not None:
         for value in matches:
             if value != expected:
                 message = f"jsonpath {expression} expected {expected} but got {value}"
-                apitestka_logger.error(message)
+                apitestka_logger.error(f"jsonpath check failed: {expression}")
                 raise APIAssertException(message)
     if expected_in is not None:
         allowed = list(expected_in)
         for value in matches:
             if value not in allowed:
                 message = f"jsonpath {expression} value {value} not in {allowed}"
-                apitestka_logger.error(message)
+                apitestka_logger.error(f"jsonpath check failed: {expression}")
                 raise APIAssertException(message)
     return matches

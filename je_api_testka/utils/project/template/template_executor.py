@@ -21,7 +21,10 @@ execute_files(
 bad_executor_template_1: str = \
     """
 # This example is primarily intended to remind users of the importance of verifying input.
-from je_api_testka import execute_action, read_action_json
+from je_api_testka import execute_action, executor, read_action_json
+
+# Without this line the package gate refuses to load "os": an action file that can use it can run any program.
+executor.allow_packages("os")
 
 execute_action(
     read_action_json(

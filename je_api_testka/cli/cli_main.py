@@ -3,11 +3,12 @@ Subcommand-style CLI for APITestka.
 
 Subcommands:
     run         Execute an action JSON file or directory.
+    validate    Find the mistakes in action files without running them.
     create      Scaffold a new project.
     mock        Start the bundled Flask mock server.
     import      Convert OpenAPI/Postman documents into action JSON.
     repl        Interactive JSON-action REPL.
-    summary     Print a terminal summary of the latest run.
+    summary     Print a terminal summary of a saved JSON report.
     scaffold    Generate a starter action JSON for a URL.
     completion  Print a shell completion script.
     mcp         Run the MCP server over stdio.
@@ -15,6 +16,7 @@ Subcommands:
     contract    Record, verify and compare Pact-style consumer contracts.
     generate-tests  Write test actions for an OpenAPI document (AI backend or deterministic).
     load        Convert or run APITestka requests as a LoadDensity load test.
+    profile     Run one script as a functional test, a load test or a monitor.
     trend       Record per-endpoint latencies, check for anomalies, write the trend report.
     spec        Check the committed OpenAPI document against the tests (test-as-spec loop).
 """
@@ -28,11 +30,15 @@ from typing import Optional, Sequence
 
 from je_api_testka.ai.backend import BACKEND_NAMES, select_ai_backend
 from je_api_testka.ai.test_generator import generate_tests_from_openapi
-from je_api_testka.cli.cli_common import EXIT_FAILED, EXIT_OK, FailureCount, run_action_path
+from je_api_testka.cli.cli_common import EXIT_OK, EXIT_USAGE, run_action_path
 from je_api_testka.cli.contract_cli import configure_contract_parser
+from je_api_testka.cli.import_cli import configure_import_parser
 from je_api_testka.cli.load_cli import configure_load_parser
+from je_api_testka.cli.profile_cli import configure_profile_parser
+from je_api_testka.cli.run_cli import configure_run_parser
 from je_api_testka.cli.spec_cli import configure_spec_parser
 from je_api_testka.cli.trend_cli import configure_trend_parser
+from je_api_testka.cli.validate_cli import configure_validate_parser
 from je_api_testka.contract.commands import read_openapi
 from je_api_testka.spec.openapi_export import build_openapi
 from je_api_testka.spec.records_to_openapi import DEFAULT_SPEC_TITLE, DEFAULT_SPEC_VERSION
@@ -42,15 +48,6 @@ from je_api_testka.utils.project.create_project_structure import create_project_
 
 DEFAULT_MOCK_HOST: str = "127.0.0.1"
 DEFAULT_MOCK_PORT: int = 8090
-
-
-def _cmd_run(args: argparse.Namespace) -> int:
-    with FailureCount() as count:
-        status = run_action_path(Path(args.path))
-    if status == EXIT_OK and count.failed:
-        apitestka_logger.error(f"cli run: {count.failed} action(s) failed")
-        return EXIT_FAILED
-    return status
 
 
 def _cmd_create(args: argparse.Namespace) -> int:
@@ -75,15 +72,6 @@ def _cmd_mock(args: argparse.Namespace) -> int:
     return 0
 
 
-def _cmd_import(args: argparse.Namespace) -> int:
-    from je_api_testka.cli.import_specs import convert_spec_file
-
-    actions = convert_spec_file(args.input, args.format)
-    output = Path(args.output)
-    output.write_text(json.dumps(actions, indent=2, ensure_ascii=False), encoding="utf-8")
-    return 0
-
-
 def _cmd_repl(_args: argparse.Namespace) -> int:
     from je_api_testka.cli.repl import repl_loop
 
@@ -91,11 +79,18 @@ def _cmd_repl(_args: argparse.Namespace) -> int:
     return 0
 
 
-def _cmd_summary(_args: argparse.Namespace) -> int:
-    from je_api_testka.cli.tui_summary import print_terminal_summary
+def _cmd_summary(args: argparse.Namespace) -> int:
+    from je_api_testka.cli.tui_summary import print_terminal_summary, render_report_summary
 
-    print_terminal_summary()
-    return 0
+    if not args.report:
+        print_terminal_summary()
+        return EXIT_OK
+    try:
+        print(render_report_summary(args.report))
+    except (OSError, ValueError) as error:
+        print(f"apitestka summary: {error}", file=sys.stderr)
+        return EXIT_USAGE
+    return EXIT_OK
 
 
 def _cmd_scaffold(args: argparse.Namespace) -> int:
@@ -155,7 +150,7 @@ def _cmd_generate_tests(args: argparse.Namespace) -> int:
 
 
 def _configure_generate_tests_parser(generate_parser: argparse.ArgumentParser) -> None:
-    generate_parser.add_argument("spec", help="OpenAPI document (JSON)")
+    generate_parser.add_argument("spec", help="OpenAPI document (JSON or YAML)")
     generate_parser.add_argument("-o", "--output", help="Destination action JSON file (default: stdout)")
     generate_parser.add_argument("--ai", choices=BACKEND_NAMES,
                                  help="AI backend to use (default: APITESTKA_AI_BACKEND, else noop)")
@@ -180,9 +175,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="apitestka", description="APITestka command line")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    run_parser = sub.add_parser("run", help="Execute action JSON file or directory")
-    run_parser.add_argument("path", help="JSON file or directory of JSON files")
-    run_parser.set_defaults(func=_cmd_run)
+    configure_run_parser(sub.add_parser("run", help="Execute action JSON file or directory"))
+
+    configure_validate_parser(sub.add_parser("validate", help="Find mistakes in action files without running them"))
 
     create_parser = sub.add_parser("create", help="Scaffold a project directory")
     create_parser.add_argument("path", help="Target directory for the new project")
@@ -194,21 +189,14 @@ def build_parser() -> argparse.ArgumentParser:
     mock_parser.add_argument("--config", help="JSON file with http, websocket and grpc mock endpoints")
     mock_parser.set_defaults(func=_cmd_mock)
 
-    import_parser = sub.add_parser("import", help="Convert specs to action JSON")
-    import_parser.add_argument("input", help="OpenAPI / Postman collection file")
-    import_parser.add_argument("output", help="Destination JSON file")
-    import_parser.add_argument(
-        "--format",
-        choices=("openapi", "postman"),
-        default="openapi",
-        help="Source spec format",
-    )
-    import_parser.set_defaults(func=_cmd_import)
+    configure_import_parser(sub.add_parser("import", help="Convert an OpenAPI or Postman document to action JSON"))
 
     repl_parser = sub.add_parser("repl", help="Interactive JSON-action REPL")
     repl_parser.set_defaults(func=_cmd_repl)
 
-    summary_parser = sub.add_parser("summary", help="Print terminal summary of latest run")
+    summary_parser = sub.add_parser("summary", help="Print a terminal summary of a saved JSON report")
+    summary_parser.add_argument("report", nargs="?", metavar="NAME",
+                                help="Name given to --report json:NAME; reads NAME_success.json and NAME_failure.json")
     summary_parser.set_defaults(func=_cmd_summary)
 
     scaffold_parser = sub.add_parser("scaffold", help="Generate starter action JSON for a URL")
@@ -229,6 +217,7 @@ def build_parser() -> argparse.ArgumentParser:
     _configure_generate_tests_parser(
         sub.add_parser("generate-tests", help="Write test actions for an OpenAPI document"))
     configure_load_parser(sub.add_parser("load", help="Convert or run requests as a LoadDensity load test"))
+    configure_profile_parser(sub.add_parser("profile", help="Run one script as functional test, load test or monitor"))
     configure_trend_parser(sub.add_parser("trend", help="Per-endpoint latency history and anomaly checks"))
     configure_spec_parser(sub.add_parser("spec", help="Check the OpenAPI document against the tests"))
     return parser

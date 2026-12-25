@@ -1,53 +1,76 @@
-====================
-Pluggable AI Backend
-====================
+==========
+AI Backend
+==========
 
-Three helpers in ``je_api_testka.ai`` can ask a language model:
+Three functions can ask a language model. Without one they work by fixed rules, so nothing here is needed for anything else,
+and nothing is sent anywhere unless you choose a backend.
 
-* ``generate_tests_from_openapi(spec)``: executor actions for every operation. A reply is used only when
-  it is a non-empty JSON list of ``["AT_...", {...}]`` actions.
-* ``generate_fake_payload(schema)``: a JSON value that satisfies a JSON Schema.
-* ``classify_failures(error_records)``: rules label each failure (``network``, ``auth``,
-  ``validation``, ``server``, ``other``); the ones left as ``other`` go to the model in one request.
+.. list-table::
+   :header-rows: 1
+   :widths: 22 42 36
 
-The default backend, ``NoOpAIBackend``, never calls a network, and every helper then uses its
-deterministic fallback. It does the same when a reply is empty or unusable. A reply wrapped in one
-Markdown code fence is accepted.
+   * - Function
+     - What it gives
+     - Without a model
+   * - ``generate_tests_from_openapi(spec)``
+     - Actions for every operation of a document
+     - One request per operation, from the examples and schemas
+   * - ``generate_fake_payload(schema)``
+     - A value that fits a JSON Schema
+     - A value from the types
+   * - ``classify_failures(records)``
+     - How many failures were ``network``, ``auth``, ``validation``, ``server`` or ``other``
+     - The same, by rules; the model is asked only about ``other``
 
-Anthropic reference backend
----------------------------
+A reply that is empty, cut off or not what was asked for is not used, and the fixed rules answer instead.
 
-``AnthropicAIBackend`` needs the ``ai`` extra (``pip install 'je_api_testka[ai]'``). It sends each request
-to the Anthropic Messages API and returns the reply text.
+With Anthropic
+--------------
 
-* Credentials come from the environment the ``anthropic`` SDK reads (``ANTHROPIC_API_KEY``,
-  ``ANTHROPIC_AUTH_TOKEN`` or an ``ant auth login`` profile). The backend never takes or stores a key.
-* The default model is ``claude-opus-5-5``. Its thinking is always on, so depth is set with ``effort``
-  (``low`` to ``max``); the backend sends ``medium`` explicitly.
-* Server-side refusal fallbacks are on (``fallbacks="default"``): when a safety classifier declines,
-  the API re-runs the request on the fallback model recommended for that refusal category. Pass
-  ``fallbacks=None`` to turn it off.
-* A refusal, a reply cut off at ``max_tokens``, a rate limit, a server error or a network failure
-  returns an empty reply (the SDK has already retried the transient ones), so the helper uses its
-  fallback. A rejected request (bad key, unknown model, invalid parameter) raises
-  ``APIAIBackendException``.
+.. code-block:: bash
+
+   pip install "je_api_testka[ai]"
+   export ANTHROPIC_API_KEY=...
+   apitestka generate-tests openapi.json -o tests/generated.json --ai anthropic --effort high
 
 .. code-block:: python
 
-   from je_api_testka.ai import AnthropicAIBackend, set_ai_backend
+   from je_api_testka.ai import AnthropicAIBackend, generate_tests_from_openapi, set_ai_backend
+   from je_api_testka.utils.file_process.document_file import read_document
 
    set_ai_backend(AnthropicAIBackend())
    set_ai_backend(AnthropicAIBackend(model="claude-sonnet-5-5", effort="low", timeout=60))
+   actions = generate_tests_from_openapi(read_document("openapi.json"))
 
-Selecting a backend
--------------------
+* The key is read from the environment by the ``anthropic`` package (``ANTHROPIC_API_KEY``, ``ANTHROPIC_AUTH_TOKEN`` or an
+  ``ant auth login`` profile). APITestka never takes or stores one.
+* The default model is ``claude-opus-5-5`` with effort ``medium``.
+* When the model declines, the API tries again with the model recommended for that case. ``fallbacks=None`` turns this off.
+* A rate limit, a server error or a network failure leads to the fixed rules. A wrong key, model or parameter raises
+  ``APIAIBackendException``.
 
-* ``set_ai_backend(backend)`` or ``select_ai_backend("anthropic", model=..., effort=...)``;
-* the ``AT_select_ai_backend`` action: ``["AT_select_ai_backend", {"name": "anthropic"}]``;
-* the environment: without a selection, the first use reads ``APITESTKA_AI_BACKEND`` (``noop`` or
-  ``anthropic``), ``APITESTKA_AI_MODEL`` and ``APITESTKA_AI_EFFORT``, so the CLI, the MCP server and the
-  socket server use a model without code changes;
-* ``apitestka generate-tests openapi.json -o actions.json --ai anthropic [--model M] [--effort E]``.
+The OpenAPI document, the schema or the text of the failures is what is sent. Look at generated tests before you rely on them.
 
-Other providers plug in by subclassing ``AIBackend`` and implementing ``complete(prompt, *, context)``;
-return an empty string for "no answer".
+Choosing a backend
+------------------
+
+* In Python: ``set_ai_backend(backend)``, or ``select_ai_backend("anthropic", model=..., effort=...)``.
+* In an action file: ``["AT_select_ai_backend", {"name": "anthropic"}]``.
+* On the command line: ``apitestka generate-tests ... --ai anthropic --model MODEL --effort EFFORT``.
+* For everything, the MCP server included: ``APITESTKA_AI_BACKEND``, ``APITESTKA_AI_MODEL`` and ``APITESTKA_AI_EFFORT``, see
+  :doc:`Configuration <../configuration/configuration_doc>`.
+
+Another provider
+----------------
+
+.. code-block:: python
+
+   from je_api_testka.ai import AIBackend, set_ai_backend
+
+
+   class MyBackend(AIBackend):
+       def complete(self, prompt, *, context=None):
+           return ""                                      # the reply of your model; empty means "no answer"
+
+
+   set_ai_backend(MyBackend())

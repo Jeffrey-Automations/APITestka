@@ -42,6 +42,12 @@ def render_badge(label: str = "tests") -> dict:
 
 
 def generate_badge(file_name: str = DEFAULT_BADGE_FILENAME, label: str = "tests") -> Path:
+    """
+    Write the counts of the test record as a shields.io endpoint file.
+
+    :param label: the text on the left of the badge.
+    :return: path of the file.
+    """
     target = Path(report_path(file_name))
     target.write_text(json.dumps(render_badge(label), indent=2), encoding="utf-8")
     return target

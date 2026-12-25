@@ -1,94 +1,100 @@
-==========
-Data Layer
-==========
+==================
+Variables and Data
+==================
 
-The data layer covers everything needed to chain requests, drive tests with
-external data, and switch environments without rewriting your action JSON.
+Variables let one set of tests run against several environments, carry values from one answer to the next request, and
+repeat for many rows of data.
 
-VariableStore
--------------
+Where variables come from
+-------------------------
 
-A thread-safe key/value singleton (``variable_store``).
+.. list-table::
+   :header-rows: 1
+   :widths: 20 80
 
-.. code-block:: python
+   * - Source
+     - How
+   * - A profile
+     - ``apitestka run tests/ --env envs/dev.json``, ``["AT_load_env_profile", {"file_path": "envs/dev.json"}]``
+   * - The command line
+     - ``apitestka run tests/ --var user=ann``
+   * - An answer
+     - ``"extract": {"token": "json.access_token"}`` on the action
+   * - The file itself
+     - ``["AT_set_variable", ["user", "ann"]]``
+   * - A row of data
+     - ``AT_for_each_row``, below
 
-   from je_api_testka import variable_store
-
-   variable_store.set("token", "abc")
-   variable_store.get("token")        # 'abc'
-   variable_store.snapshot()           # {'token': 'abc'}
-   variable_store.clear()
-
-Templating
-----------
-
-``render_template`` walks dicts, lists, and strings recursively, replacing
-``{{name}}`` placeholders with values from the store.
-
-.. code-block:: python
-
-   from je_api_testka import render_template, variable_store
-
-   variable_store.set("base", "https://api.invalid")
-   render_template({"url": "{{base}}/v1"})
-   # -> {'url': 'https://api.invalid/v1'}
-
-Pass ``strict=True`` to raise when a placeholder has no matching variable.
-
-Chaining requests
------------------
-
-``extract_and_store`` pulls a value from a response payload via a dotted path
-and persists it for the next request.
-
-.. code-block:: python
-
-   from je_api_testka import extract_and_store, variable_store
-
-   response_payload = {"data": {"user": {"id": 7}}}
-   extract_and_store(response_payload, "data.user.id", "user_id")
-   variable_store.get("user_id")  # 7
-
-Data-driven tests
------------------
-
-.. code-block:: python
-
-   from je_api_testka import iter_csv_rows, iter_json_rows
-
-   for row in iter_csv_rows("data/users.csv"):
-       ...
-   for row in iter_json_rows("data/users.json"):
-       ...
-
-Fake data helpers
------------------
-
-``fake_uuid``, ``fake_email``, and ``fake_word`` are stdlib-only helpers good
-enough for boundary cases. For richer data sets, install ``Faker`` separately.
+They are used as ``{{name}}``, see :doc:`Action files <../executor/executor_doc>`. ``--var`` wins over the profiles, and a later profile wins over an
+earlier one. Variables from ``--var`` and from a CSV file are text.
 
 Environment profiles
 --------------------
 
-``load_env_profile`` reads a JSON file and pushes every key/value pair into
-the variable store, so the same actions can target dev / staging / prod by
-swapping profiles.
+A profile is a JSON object:
+
+.. code-block:: json
+
+   {
+     "base": "https://staging.example.invalid",
+     "user": "ann",
+     "token": {"$env": "SHOP_TOKEN"}
+   }
+
+``{"$env": "SHOP_TOKEN"}`` is read from the environment variable of that name, so the file can be committed without the secret.
+It is an error when that variable is not set. Keep profiles outside the folder of the action files:
+``apitestka run tests/`` runs every JSON file below it.
+
+Data rows
+---------
+
+``AT_for_each_row`` runs its actions once per row of a ``.csv``, ``.tsv`` or ``.json`` file, or of a list in the file itself:
+
+.. code-block:: json
+
+   [
+     ["AT_for_each_row", {"data_file": "users.csv", "actions": [
+       ["AT_test_api_method", {"http_method": "get", "test_url": "{{base}}/users/{{id}}",
+                               "result_check_dict": {"json.name": "{{name}}"}}]
+     ]}],
+     ["AT_for_each_row", {"rows": [{"sku": "a"}, {"sku": "b"}], "actions": [
+       ["AT_test_api_method", {"http_method": "get", "test_url": "{{base}}/stock/{{sku}}"}]
+     ]}]
+   ]
+
+The columns are variables while the actions of that row run, and hide shared variables of the same name. A row that fails
+does not stop the next one. No rows at all is an error.
+
+In Python
+---------
 
 .. code-block:: python
 
-   from je_api_testka import load_env_profile
+   from je_api_testka.data import load_env_profile, render_template, variable_store
+   from je_api_testka.data.variable_store import extract_and_store
 
    load_env_profile("envs/dev.json")
+   variable_store.set("user_id", 7)
+   render_template({"path": "/users/{{user_id}}"})             # {'path': '/users/7'}
+   extract_and_store({"data": {"id": 7}}, "data.id", "item")   # 7, also stored as item
+   variable_store.snapshot()                                   # every variable as a dict
 
-Executor commands
------------------
+``render_template`` leaves a placeholder without a variable as it is; ``strict=True`` raises instead. ``AT_render_template`` is
+strict unless ``"strict": false`` is given.
 
-* ``AT_set_variable``
-* ``AT_get_variable``
-* ``AT_clear_variables``
-* ``AT_extract_and_store``
-* ``AT_render_template``
-* ``AT_fake_uuid``
-* ``AT_fake_email``
-* ``AT_fake_word``
-* ``AT_load_env_profile``
+``iter_csv_rows`` and ``iter_json_rows`` give the rows of a file as dicts, and ``run_for_each_row`` of ``je_api_testka.runner`` is
+``AT_for_each_row`` for Python. The store is one per process and safe to use from several threads.
+
+Fake data
+---------
+
+``fake_uuid()``, ``fake_word()`` and ``fake_email()`` give values that do not collide. In an action file, keep one with ``extract``:
+
+.. code-block:: json
+
+   [
+     ["AT_fake_email", {"extract": {"email": "result"}}],
+     ["AT_test_api_method", {"http_method": "post", "test_url": "{{base}}/users", "json": {"email": "{{email}}"}}]
+   ]
+
+``AT_generate_fake_payload`` makes a value for a whole JSON Schema, see :doc:`AI backend <../ai/ai_doc>`.

@@ -58,6 +58,25 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261223-19 | 2026-12-23 | Reports mask short credentials that a server sends back | #fix #security #report #done | [2026-12](2026-12.md) |
+| U-20261223-18 | 2026-12-23 | Folders run in a fixed order, and basic authorization works from JSON | #fix #cli #http #integrations #done | [2026-12](2026-12.md) |
+| U-20261223-17 | 2026-12-23 | Documentation and READMEs rebuilt, and checked against the code | #docs #readme #api #done | [2026-12](2026-12.md) |
+| U-20261223-16 | 2026-12-23 | What the docs promised about pytest, the REPL and summary now holds | #fix #cli #pytest #done | [2026-12](2026-12.md) |
+| U-20261223-15 | 2026-12-23 | GUI rebuilt: tables instead of JSON boxes, checks, import, run options, a mock that stops | #feature #gui #ux #mock | [2026-12](2026-12.md) |
+| U-20261223-14 | 2026-12-23 | YAML documents, and Postman collections with bodies, authorization and variables | #feature #cli #openapi #integrations | [2026-12](2026-12.md) |
+| U-20261223-13 | 2026-12-23 | apitestka validate: check action files without running them | #feature #cli #executor #mcp | [2026-12](2026-12.md) |
+| U-20261223-12 | 2026-12-23 | Teardown actions, and cassettes that keep every response | #feature #executor #connection | [2026-12](2026-12.md) |
+| U-20261223-11 | 2026-12-23 | SSE and WebSocket calls can be checked | #feature #protocols #fix | [2026-12](2026-12.md) |
+| U-20261223-10 | 2026-12-23 | Reports mask credentials and take every protocol | #feature #security #reports #fix | [2026-12](2026-12.md) |
+| U-20261223-09 | 2026-12-23 | One script as functional test, load test and monitor | #feature #cli #load #cross-project | [2026-12](2026-12.md) |
+| U-20261223-08 | 2026-12-23 | First CI run of the action file branch: leaking DNS override, invalid relock workflow | #fix #ci #cli | [2026-12](2026-12.md) |
+| U-20261223-07 | 2026-12-23 | Action files as pytest tests, and MCP tools for spec and contract checks | #feature #pytest #mcp #docs | [2026-12](2026-12.md) |
+| U-20261223-06 | 2026-12-23 | gRPC client | #feature #grpc #protocols | [2026-12](2026-12.md) |
+| U-20261223-05 | 2026-12-23 | OpenAPI import with parameters, socket server secret, OAuth 2.0 token | #feature #security #cli #socket-server | [2026-12](2026-12.md) |
+| U-20261223-04 | 2026-12-23 | Cassette, DNS override and tracing can be switched on for a whole run | #feature #connection #observability #cli | [2026-12](2026-12.md) |
+| U-20261223-03 | 2026-12-23 | Action files: variables, extract, retry, data rows, run options; the package gate starts closed (#15) | #done #feature #security #executor #cli #X-12 | [2026-12](2026-12.md) |
+| U-20261223-02 | 2026-12-23 | docutils 0.23.1 in the publish lock; locks regenerate with one command | #deps #security #ci | [2026-12](2026-12.md) |
+| U-20261223-01 | 2026-12-23 | Expected error statuses, check operators, and four request fixes | #bugfix #security #assertions #httpx | [2026-12](2026-12.md) |
 | U-20261102-01 | 2026-11-02 | Require Python 3.11; stop supporting 3.10 | #migration #deps #ci | [2026-11](2026-11.md) |
 | U-20261101-01 | 2026-11-01 | Patch the dependencies named in Dependabot security alerts | #bugfix #deps #security #ci | [2026-11](2026-11.md) |
 | U-20261022-06 | 2026-10-22 | Preserve complete dependency locks | #bugfix #deps #ci | [2026-10](2026-10.md) |
@@ -128,6 +147,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | File | Period | Entries |
 |---|---|---:|
+| [2026-12.md](2026-12.md) | 2026-12 | 18 |
 | [2026-11.md](2026-11.md) | 2026-11 | 2 |
 | [2026-10.md](2026-10.md) | 2026-10 | 40 |
 | [2026-09.md](2026-09.md) | 2026-09 | 23 |

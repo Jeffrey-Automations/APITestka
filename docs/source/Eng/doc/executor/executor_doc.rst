@@ -1,124 +1,171 @@
-========================
-Scripting with Executor
-========================
+============
+Action Files
+============
 
-The Executor enables JSON keyword-driven testing, where test actions are defined
-as JSON arrays and executed programmatically.
+An action file is JSON: a list of actions that run from top to bottom. It needs no Python, can be
+:doc:`checked before it runs <../cli/cli_doc>`, and works on the command line, in pytest, in the GUI and through the MCP server.
 
-JSON Keyword-Driven Testing
-----------------------------
-
-Create a JSON file (e.g., ``test_actions.json``):
+Format
+------
 
 .. code-block:: json
 
    {
-       "api_testka": [
-           ["AT_test_api_method", {
-               "http_method": "get",
-               "test_url": "http://httpbin.org/get",
-               "result_check_dict": {"status_code": 200}
-           }],
-           ["AT_test_api_method", {
-               "http_method": "post",
-               "test_url": "http://httpbin.org/post",
-               "params": {"task": "new task"},
-               "result_check_dict": {"status_code": 200}
-           }]
-       ]
+     "api_testka": [
+       ["AT_set_variable", ["base", "https://httpbin.org"]],
+       ["AT_test_api_method", {"http_method": "get", "test_url": "{{base}}/get"}]
+     ],
+     "teardown": [
+       ["AT_clear_variables"]
+     ]
    }
 
-Executing JSON Files via Python
--------------------------------
+An action is ``[command]``, ``[command, {arguments by name}]`` or ``[command, [arguments in order]]``. The commands are listed in
+:doc:`Command reference <../commands/commands_doc>`. A file can also be just the list, without ``teardown``.
+
+An action that fails does not stop the file. The rest still runs, and the run ends as failed.
+
+Options of every action
+-----------------------
+
+These keys stand next to the arguments and never reach the command:
+
+.. code-block:: json
+
+   ["AT_test_api_method", {
+     "http_method": "get", "test_url": "{{base}}/items/{{id}}",
+     "extract": {"name": "json.data.name", "etag": "headers.ETag"},
+     "retry": {"max_attempts": 5, "initial_delay_seconds": 1},
+     "id": "item", "depends_on": ["login"], "tags": ["smoke"]
+   }]
+
+.. list-table::
+   :header-rows: 1
+   :widths: 24 76
+
+   * - Option
+     - Meaning
+   * - ``extract``
+     - Variables to set from the result
+   * - ``retry``
+     - How often to try, and how long to wait between
+   * - ``render_variables``
+     - Whether ``{{name}}`` is filled in
+   * - ``id``, ``depends_on``
+     - Order of actions that run at the same time, see :doc:`Order, tags and parallel runs <../runner/runner_doc>`
+   * - ``tags``
+     - Labels for ``apitestka run --tag``
+   * - ``profiles``
+     - Which kinds of run include the action, see :doc:`One file, three kinds of run <../integrations/integrations_doc>`
+
+An option that a command has as a parameter of its own stays an argument of that command.
+
+Variables
+~~~~~~~~~
+
+``{{name}}`` is filled in request, auth, assertion and webhook commands. ``{{user.id}}`` and ``{{items[0]}}`` reach into a
+variable. A string that is only one placeholder keeps the type of the variable, so ``{"id": "{{id}}"}`` sends a number when
+``id`` is one.
+
+A variable that is not defined fails the action before anything is sent. ``"render_variables": false`` sends placeholders as
+they are written; ``true`` fills them for a command of your own. Mock and template commands and commands that run other
+actions keep theirs, because they are meant for later.
+
+Where variables come from is in :doc:`Variables and data <../data_layer/data_layer_doc>`.
+
+``extract``
+~~~~~~~~~~~
+
+The paths are those of :doc:`result_check_dict <../assertion/assertion_doc>`: ``json.data.id``, ``headers.ETag``, ``cookies.session``, ``$.items[*].id``.
+For a command that is not a request, ``result`` is its whole return value:
+
+.. code-block:: json
+
+   ["AT_fake_email", {"extract": {"email": "result"}}]
+
+A path that is not there fails the action. When an action fails, the variables it was to set are removed, so nothing after
+it uses an old value.
+
+``retry``
+~~~~~~~~~
+
+A number of attempts, or an object with ``max_attempts``, ``initial_delay_seconds``, ``backoff_factor``, ``max_delay_seconds`` and
+``jitter``. An action that raises, or whose request fails, runs again; only the last attempt counts. A mistake in the action
+itself is not repeated. Commands that run other actions refuse ``retry``: put it on the inner actions.
+
+This polls until a job is done:
+
+.. code-block:: json
+
+   ["AT_test_api_method", {
+     "http_method": "get", "test_url": "{{base}}/jobs/{{job}}",
+     "result_check_dict": {"json.state": "done"},
+     "retry": {"max_attempts": 10, "initial_delay_seconds": 2, "backoff_factor": 1}
+   }]
+
+Cleaning up
+-----------
+
+The actions in ``teardown`` run last and in order, also when an action before them failed or the run was interrupted, and can
+use what was extracted. A failure there fails the run too. ``--tag`` does not leave them out, unless it selects nothing.
+
+Running from Python
+-------------------
 
 .. code-block:: python
 
-   from je_api_testka import execute_action, read_action_json
+   from je_api_testka import execute_action, execute_files, get_dir_files_as_list, read_action_json
 
-   execute_action(read_action_json("test_actions.json"))
+   execute_action(read_action_json("shop.json"))
+   execute_files(get_dir_files_as_list("tests"))
 
-Executing a Directory of JSON Files
-------------------------------------
+Both return the result of every action by its text. An action that raised has its exception there; a request that failed has
+``None`` and is in the :doc:`test record <../test_record/test_record_doc>`.
 
-.. code-block:: python
-
-   from je_api_testka import execute_files, get_dir_files_as_list
-
-   execute_files(get_dir_files_as_list("path/to/json_dir"))
-
-Adding Custom Commands
-----------------------
+Your own commands
+-----------------
 
 .. code-block:: python
 
    from je_api_testka import add_command_to_executor, execute_action
 
-   def my_custom_function(url):
-       print(f"Custom test on: {url}")
 
-   add_command_to_executor({"my_test": my_custom_function})
+   def order_total(prices: list) -> float:
+       return sum(prices)
 
-   execute_action([
-       ["my_test", ["http://example.com"]]
-   ])
 
-Built-in Executor Commands
---------------------------
+   add_command_to_executor({"order_total": order_total})
+   execute_action([["order_total", {"prices": [1.5, 2.0], "extract": {"total": "result"}}]])
 
-.. list-table::
-   :header-rows: 1
-   :widths: 40 60
+An exception fails the action. ``"render_variables": true`` on the action fills placeholders for it.
 
-   * - Command
-     - Description
-   * - ``AT_test_api_method``
-     - Test API with requests backend
-   * - ``AT_test_api_method_httpx``
-     - Test API with httpx sync backend
-   * - ``AT_delegate_async_httpx``
-     - Test API with httpx async backend (run synchronously)
-   * - ``AT_generate_html``
-     - Generate HTML report data
-   * - ``AT_generate_html_report``
-     - Generate HTML report file
-   * - ``AT_generate_json``
-     - Generate JSON report data
-   * - ``AT_generate_json_report``
-     - Generate JSON report file
-   * - ``AT_generate_xml``
-     - Generate XML report data
-   * - ``AT_generate_xml_report``
-     - Generate XML report file
-   * - ``AT_execute_action``
-     - Execute nested action list
-   * - ``AT_execute_files``
-     - Execute actions from multiple files
-   * - ``AT_add_package_to_executor``
-     - Dynamically load a package into executor
-   * - ``AT_add_package_to_callback_executor``
-     - Dynamically load a package into callback executor
-   * - ``AT_flask_mock_server_add_router``
-     - Add route to mock server
-   * - ``AT_start_flask_mock_server``
-     - Start mock server
-
-Package Gate
+Package gate
 ------------
 
-``AT_add_package_to_executor`` and ``AT_add_package_to_callback_executor`` import a Python
-package and register its members as commands, so an action file (or a socket client) that can
-name ``os`` or ``subprocess`` can run anything. The host program decides which packages may load:
+``AT_add_package_to_executor`` imports a Python package and makes its functions commands. A file that could load ``os`` or
+``subprocess`` could run any program, so the gate is closed: a package loads, with its submodules, only when the person who
+runs the actions allows it.
+
+.. code-block:: bash
+
+   apitestka run tests/ --allow-package my_helpers
+   APITESTKA_ALLOWED_PACKAGES=my_helpers,other python -m je_api_testka -e tests.json
 
 .. code-block:: python
 
    from je_api_testka import executor
 
-   executor.allow_packages("my_helpers")          # these, and their submodules
-   executor.set_allow_arbitrary_packages(False)   # refuse everything else before importing it
+   executor.allow_packages("my_helpers")
 
-Neither switch is an action command, so an action file cannot open its own gate. A refused
-package is recorded as an ``APITesterExecuteException`` in the action's result.
-``set_allow_arbitrary_packages(True)`` loads any package without a warning.
+The environment variable works for every way to start, the socket server and the MCP server included. None of the three is
+an action command, so an action file cannot open its own gate. A refused package is not imported and the action fails.
+``executor.set_allow_arbitrary_packages(True)`` lets every package through; use it only for files you wrote yourself.
 
-Until the host calls either switch, any package still loads but raises a ``DeprecationWarning``;
-a future release will refuse packages outside the allowlist by default.
+Once the package is allowed, its functions are commands named after it:
+
+.. code-block:: json
+
+   [
+     ["AT_add_package_to_executor", {"package": "my_helpers"}],
+     ["my_helpers_make_order", {"items": 3}]
+   ]

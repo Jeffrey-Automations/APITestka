@@ -39,6 +39,11 @@ class AIBackend:
     """Strategy interface. Override :meth:`complete` in subclasses."""
 
     def complete(self, prompt: str, *, context: Optional[dict] = None) -> str:
+        """
+        Return the reply to ``prompt``, or an empty string when there is none.
+
+        :param context: what the prompt is about, for backends that use it.
+        """
         raise NotImplementedError
 
 

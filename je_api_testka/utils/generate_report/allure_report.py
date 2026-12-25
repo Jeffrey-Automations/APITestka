@@ -13,8 +13,8 @@ from pathlib import Path
 from typing import List
 
 from je_api_testka.utils.generate_report.report_path import report_path
+from je_api_testka.utils.generate_report.report_records import UNKNOWN, failure_records, success_records
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
-from je_api_testka.utils.test_record.test_record_class import test_record_instance
 
 DEFAULT_ALLURE_DIR: str = "allure-results"
 ALLURE_PASSED: str = "passed"
@@ -39,10 +39,10 @@ def generate_allure_report(directory: str = DEFAULT_ALLURE_DIR) -> List[Path]:
     written: List[Path] = []
 
     base_time = _now_ms()
-    for index, record in enumerate(test_record_instance.test_record_list, start=1):
+    for index, record in enumerate(success_records(), start=1):
         payload = {
             "uuid": uuid.uuid4().hex,
-            "name": str(record.get("request_url") or f"success_{index}"),
+            "name": record["request_url"] if record["request_url"] != UNKNOWN else f"success_{index}",
             "status": ALLURE_PASSED,
             "stage": "finished",
             "start": base_time,
@@ -55,17 +55,15 @@ def generate_allure_report(directory: str = DEFAULT_ALLURE_DIR) -> List[Path]:
         }
         written.append(_write_result(output_dir, payload))
 
-    for index, record in enumerate(test_record_instance.error_record_list, start=1):
-        meta = record[0] if record and isinstance(record[0], dict) else {}
-        message = record[1] if len(record) > 1 else ""
+    for index, (meta, message) in enumerate(failure_records(), start=1):
         payload = {
             "uuid": uuid.uuid4().hex,
-            "name": str(meta.get("test_url") or f"failure_{index}"),
+            "name": meta["test_url"] if meta["test_url"] != UNKNOWN else f"failure_{index}",
             "status": ALLURE_FAILED,
             "stage": "finished",
             "start": base_time,
             "stop": base_time,
-            "statusDetails": {"message": str(message), "trace": ""},
+            "statusDetails": {"message": message, "trace": ""},
             "labels": [{"name": "framework", "value": "APITestka"}],
         }
         written.append(_write_result(output_dir, payload))

@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from datetime import datetime
 from typing import Dict, Union
 
@@ -5,21 +6,26 @@ import requests
 from requests import Response, Session, delete, get, head, options, patch, post, put
 from requests.structures import CaseInsensitiveDict
 
+from je_api_testka.connection.cassette_session import active_cassette
+from je_api_testka.connection.connection_options import with_auth_pair
+from je_api_testka.requests_wrapper.requests_cassette import SESSION_PREFIX, send_through_cassette
 from je_api_testka.requests_wrapper.requests_data import get_requests_data
-from je_api_testka.utils.assert_result.result_check import check_result
 from je_api_testka.utils.exception.exception_tags import (
     http_method_have_wrong_type,
     wrong_http_method_error_message,
 )
 from je_api_testka.utils.exception.exceptions import APITesterException
 from je_api_testka.utils.logging.loggin_instance import apitestka_logger
+from je_api_testka.utils.logging.redaction import option_names, scrub
+from je_api_testka.utils.observability.otel_hooks import note_status, trace_request
 from je_api_testka.utils.test_record.request_capture import (
     capture_api_request,
-    note_error,
     note_response,
     note_response_received,
 )
-from je_api_testka.utils.test_record.test_record_class import test_record_instance
+from je_api_testka.utils.test_record.response_outcome import accept_response, record_failure
+
+SOAP_CONTENT_TYPE: str = "application/soap+xml"
 
 # 建立 Session 物件，用於持久化連線
 # Create Session object for persistent connections
@@ -79,12 +85,20 @@ def send_requests(http_method: str, test_url: str, verify: bool = True, timeout:
     :return: Response 物件 / Response object
     """
     apitestka_logger.info(
-        "request_method.py get_http_method "
-        f"http_method: {http_method} test_url: {test_url} verify: {verify} "
-        f"timeout: {timeout} allow_redirects: {allow_redirects} kwargs: {kwargs}"
+        "request_method.py send_requests "
+        f"http_method: {http_method} test_url: {scrub(test_url)} verify: {verify} "
+        f"timeout: {timeout} allow_redirects: {allow_redirects} options: {option_names(kwargs)}"
     )
     method = get_http_method(http_method)
-    response = method(test_url, verify=verify, timeout=timeout, allow_redirects=allow_redirects, **kwargs)
+    call = {"verify": verify, "timeout": timeout, "allow_redirects": allow_redirects, **with_auth_pair(kwargs)}
+    cassette = active_cassette()
+    with trace_request(http_method.lower().removeprefix(SESSION_PREFIX), test_url) as span:
+        if cassette is None:
+            response = method(test_url, **call)
+        else:
+            shared = _session if http_method.lower().startswith(SESSION_PREFIX) else None
+            response = send_through_cassette(cassette, method, http_method.lower(), shared, test_url, call)
+        note_status(span, response.status_code)
     return response
 
 
@@ -102,6 +116,13 @@ def get_response(response: requests.Response,
     return get_requests_data(response, start_time, end_time)
 
 
+def _soap_headers(headers: Mapping[str, str] | None) -> CaseInsensitiveDict:
+    """The caller's headers, with the SOAP content type unless the caller chose one."""
+    merged = CaseInsensitiveDict(headers or {})
+    merged.setdefault("Content-Type", SOAP_CONTENT_TYPE)
+    return merged
+
+
 @capture_api_request
 def test_api_method_requests(http_method: str, test_url: str,
                              soap: bool = False, record_request_info: bool = True,
@@ -109,63 +130,34 @@ def test_api_method_requests(http_method: str, test_url: str,
                              verify: bool = True, timeout: int = 5, allow_redirects: bool = False,
                              **kwargs) -> None | Response | dict[str, str] | dict[str, Response | dict[str, str]]:
     """
-    測試 API 方法，記錄請求與回應，並可進行結果檢查
-    Test API method, record request/response, and optionally check result
+    Send a request with ``requests``, check the answer and record it.
+
+    :param http_method: ``get``, ``post``, ``put``, ``patch``, ``delete``, ``head`` or ``options``; with the prefix
+        ``session_`` the connection and the cookies are kept for the next request.
+    :param test_url: the URL to send the request to.
+    :param soap: send ``Content-Type: application/soap+xml`` unless ``headers`` sets one.
+    :param record_request_info: keep a passed request in the test record; failures are always kept.
+    :param clean_record: empty the test record first.
+    :param result_check_dict: what must hold, see the guide on checks. A status of 400 or more is a failure
+        unless ``status_code`` expects it.
+    :param verify: check the server's certificate, or a file with the certificates to trust.
+    :param timeout: seconds to wait.
+    :param allow_redirects: follow redirects.
+    :param kwargs: any option of ``requests.request``, such as ``headers``, ``params``, ``json`` or ``data``.
+    :return: ``{"response": ..., "response_data": {...}}``, or ``None`` when the request or a check failed; the
+        reason is then in the test record.
     """
-    apitestka_logger.info(
-        "request_method.py test_api_method_requests "
-        f"http_method: {http_method} test_url: {test_url} soap: {soap} "
-        f"record_request_info: {record_request_info} clean_record: {clean_record} "
-        f"result_check_dict: {result_check_dict} verify: {verify} timeout: {timeout} "
-        f"allow_redirects: {allow_redirects} kwargs: {kwargs}"
-    )
+    settings = {"record_request_info": record_request_info, "clean_record": clean_record,
+                "result_check_dict": result_check_dict}
     try:
+        if soap:
+            kwargs["headers"] = _soap_headers(kwargs.get("headers"))
         start_time: datetime = datetime.now()
-        if not soap:
-            # 一般 HTTP 請求 / Normal HTTP request
-            response = send_requests(http_method, test_url=test_url, verify=verify, timeout=timeout,
-                                     allow_redirects=allow_redirects, **kwargs)
-        else:
-            # SOAP 請求，設定 Content-Type / SOAP request with Content-Type header
-            headers = CaseInsensitiveDict()
-            headers["Content-Type"] = "application/soap+xml"
-            return test_api_method_requests(http_method, test_url=test_url, headers=headers, verify=verify,
-                                            timeout=timeout, allow_redirects=allow_redirects, **kwargs)
-
+        response = send_requests(http_method, test_url=test_url, verify=verify, timeout=timeout,
+                                 allow_redirects=allow_redirects, **kwargs)
         note_response_received(response.status_code, response.content)
-        end_time = datetime.now()
-        response_data = get_response(response, start_time, end_time)
+        response_data = get_response(response, start_time, datetime.now())
         note_response(response_data)
-        response.raise_for_status()
-
-        if clean_record:
-            test_record_instance.clean_record()
-
-        if result_check_dict is None:
-            if record_request_info:
-                test_record_instance.test_record_list.append(response_data)
-            return {"response": response, "response_data": response_data}
-        else:
-            check_result(response_data, result_check_dict)
-            if record_request_info:
-                test_record_instance.test_record_list.append(response_data)
-            return {"response": response, "response_data": response_data}
+        return accept_response(response, response_data, settings)
     except Exception as error:
-        note_error(error)
-        apitestka_logger.error(
-            f"requests test_api_method, http_method: {http_method}, test_url:{test_url}, soap: {soap}, "
-            f"record_request_info: {record_request_info}, clean_record: {clean_record}, "
-            f"result_check_dict: {result_check_dict}, verify: {verify}, timeout: {timeout}, "
-            f"allow_redirects: {allow_redirects}, failed: {repr(error)}"
-        )
-        test_record_instance.error_record_list.append([
-            {
-                "http_method": http_method,
-                "test_url": test_url,
-                "soap": soap,
-                "record_request_info": record_request_info,
-                "clean_record": clean_record,
-                "result_check_dict": result_check_dict
-            },
-            repr(error)
-        ])
+        record_failure("requests", {"http_method": http_method, "test_url": test_url, "soap": soap, **settings}, error)

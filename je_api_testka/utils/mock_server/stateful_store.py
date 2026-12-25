@@ -15,22 +15,27 @@ class StatefulStore:
         self._data: Dict[str, Any] = {}
 
     def get(self, key: str, default: Any = None) -> Any:
+        """The value of a key, or ``default``."""
         with self._lock:
             return self._data.get(key, default)
 
     def set(self, key: str, value: Any) -> None:
+        """Set a key."""
         with self._lock:
             self._data[key] = value
 
     def delete(self, key: str) -> None:
+        """Remove a key; one that does not exist is ignored."""
         with self._lock:
             self._data.pop(key, None)
 
     def clear(self) -> None:
+        """Remove every key."""
         with self._lock:
             self._data.clear()
 
     def snapshot(self) -> Dict[str, Any]:
+        """A copy of the whole store."""
         with self._lock:
             return dict(self._data)
 
